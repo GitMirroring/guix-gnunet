@@ -1,0 +1,105 @@
+;;;; -*- mode: Scheme; indent-tabs-mode: nil; fill-column: 80; -*-
+;;;; 
+;;;; Copyright © 2015 Rémi Delrue <asgeir@free.fr>
+;;;; 
+;;;; This program is free software: you can redistribute it and/or modify
+;;;; it under the terms of the GNU General Public License as published by
+;;;; the Free Software Foundation, either version 3 of the License, or
+;;;; (at your option) any later version.
+;;;; 
+;;;; This program is distributed in the hope that it will be useful,
+;;;; but WITHOUT ANY WARRANTY; without even the implied warranty of
+;;;; MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+;;;; GNU General Public License for more details.
+;;;; 
+;;;; You should have received a copy of the GNU General Public License
+;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+(define-module (gnu gnunet common)
+  #:use-module (system foreign)
+  #:use-module (system foreign-padded)
+  #:use-module (rnrs base)
+  #:use-module (rnrs bytevectors)
+  #:use-module (gnu gnunet binding-utils)
+  #:export (gnunet-ok
+            gnunet-system-error
+            gnunet-yes
+            gnunet-no
+
+            time-relative
+            time-absolute
+            ecdsa-public-key
+            eddsa-public-key
+            eddsa-signature
+            hashcode
+
+            define-foreign-definer
+            
+            gnunet-util-ffi
+            gnunet-fs-ffi
+            define-gnunet
+            define-gnunet-fs
+
+            %make-blob-pointer
+            %malloc
+            %free))
+
+
+(define time-relative uint64)
+(define time-absolute uint64)
+(define ecdsa-public-key (list (padding (/ 256 8))))
+(define eddsa-public-key ecdsa-public-key)
+(define eddsa-signature (list (padding (/ 256 8))
+                              (padding (/ 256 8))))
+(define hashcode (list (padding 16 uint32)))
+
+(define gnunet-ok            1)
+(define gnunet-system-error -1)
+(define gnunet-yes           1)
+(define gnunet-no            0)
+
+(define gnunet-util-ffi (dynamic-link "/usr/local/lib/libgnunetutil"))
+(define gnunet-fs-ffi   (dynamic-link "/usr/local/lib/libgnunetfs"))
+
+
+(define-syntax define-foreign-definer
+  (syntax-rules ()
+    ((_ definer-name ffi-var)
+     (define-syntax definer-name
+       (syntax-rules (: ->)
+         ((_ func name : in -> out)
+          (define func
+            (pointer->procedure out (dynamic-func name ffi-var) in))))))))
+
+(define-foreign-definer define-gnunet    gnunet-util-ffi)
+(define-foreign-definer define-gnunet-fs gnunet-fs-ffi)
+
+(define-gnunet %xfree   "GNUNET_xfree_"   : (list '* '* int)     -> void)
+(define-gnunet %xmalloc "GNUNET_xmalloc_" : (list size_t '* int) -> '*)
+
+
+(define %xfilename (string->pointer "guile"))
+
+(define (%free pointer)
+  (assert (not (eq? %null-pointer pointer)))
+  (%xfree pointer %xfilename 0))
+
+(define (%malloc size)
+  "Allocates SIZE bytes on the C heap."
+  ;; note: if %xmalloc couldn’t do the allocation (out of memory), it calls
+  ;; abort(), and the whole guile process core dumps; at least, we’re assured
+  ;; %xmalloc will never return a null pointer…
+  (%xmalloc size %xfilename 0))
+
+(define (%make-blob-pointer)
+  (bytevector->pointer (make-bytevector (sizeof ptrdiff_t) 0)))
+
+;;+TODO: what about (getenv "GNUNET_ARGS") ?
+;;+TODO: skew-offset and skew-variance:
+;;       GNUNET_TIME_set_offset(offset - variance)
+;;+TODO: what about defining the configuration entry ("arm" "CONFIG")?
+;; (define-syntax with-gnunet
+;;   (syntax-rules ()
+;;     ((_ (config-file-name) thunk)
+;;      (let ((cfg-handle (load-configuration config-file-name)))
+       
