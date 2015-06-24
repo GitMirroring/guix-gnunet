@@ -74,15 +74,3 @@
 if STRING is empty (\"\")."
   (if (string=? "" string) %null-pointer (string->pointer string)))
 
-(define (make-c-struct* types)
-  "Create a foreign pointer to a zeroed C struct from TYPES."
-  (assert (not (null? types)))
-  (letrec ((spec->zeros (lambda (spec)
-                          (match spec
-                            ('* %null-pointer)
-                            ((? number?) 0)
-                            ((? list? lst) (map spec->zeros lst))
-                            (_ (scm-error 'wrong-type-arg "make-c-struct*"
-                                          "Wrong argument in position 1: (… ~a …)"
-                                          (list spec) #f))))))
-    (make-c-struct types (map spec->zeros types))))

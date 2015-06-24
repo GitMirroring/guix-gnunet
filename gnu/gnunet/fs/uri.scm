@@ -21,7 +21,6 @@
 (define-module (gnu gnunet fs uri)
   #:use-module (srfi srfi-1)
   #:use-module (srfi srfi-9)
-  #:use-module ((rnrs base) #:select (assert))
   #:use-module (rnrs bytevectors)
   #:use-module (system foreign)
   #:use-module (gnu gnunet common)
@@ -85,7 +84,8 @@
 
 (define (make-ksk-uri-pointer . keywords)
   "Create a foreign pointer to a KSK URI from a list of strings KEYWORDS."
-  (assert (not (null? keywords)))
+  (when (null? keywords)
+    (throw 'invalid-arg "make-ksk-uri-pointer" keywords))
   (let* ((%error-msg-ptr (%make-blob-pointer))
          (%keywords-str (string->pointer (keyword-list->string keywords)))
 	 (%uri (%uri-ksk-create %keywords-str %error-msg-ptr))

@@ -20,7 +20,6 @@
   #:use-module (srfi srfi-64)
   #:use-module (rnrs bytevectors)
   #:use-module (system foreign)
-  #:use-module (system foreign-padded)
   #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet container metadata)
   #:use-module (gnu gnunet fs progress-info))
@@ -32,7 +31,6 @@
 
 (pi-import integer->progress-info-status
            progress-info-status->integer
-           progress-info-get-type
            bytevector-u8-fold
            u8-bitmap->list)
 
@@ -46,22 +44,6 @@
 (test-equal 8 (progress-info-status->integer '(#:download #:resume)))
 (test-error 'invalid-arg (progress-info-status->integer
                           '(#:beam-me-up #:scotty)))
-
-;; progress-info-get-type
-(define progress-info-download-progress-signature
-  (list
-   (list '* '* '* '* '* '*
-	 uint64
-	 time-relative time-relative
-	 uint64 uint32 int
-	 (list '* uint64 uint64
-               time-relative
-               unsigned-int uint32 uint32))
-   unsigned-int
-   '*))
-(test-equal progress-info-download-progress-signature
-            (progress-info-get-type #:download #:progress))
-(test-error 'invalid-arg (progress-info-get-type #:maximum #:warp))
 
 
 ;; bytevector-u8-fold

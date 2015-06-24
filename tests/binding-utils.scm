@@ -35,11 +35,6 @@
 (test-equal #:bar (rassq-ref foo-alist 2))
 (test-equal #f    (rassq-ref foo-alist 5))
 
-;; make-c-struct*
-(test-equal '(0 0 0)
-            (parse-c-struct (make-c-struct* (list int unsigned-int int8))
-                            (list int unsigned-int int8)))
-
 ;; string->pointer*
 (test-equal %null-pointer (string->pointer* ""))
 (test-equal "foo" (pointer->string (string->pointer* "foo")))

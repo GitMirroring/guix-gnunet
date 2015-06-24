@@ -17,7 +17,6 @@
 
 (define-module (gnu gnunet common)
   #:use-module (system foreign)
-  #:use-module (system foreign-padded)
   #:use-module (rnrs base)
   #:use-module (rnrs bytevectors)
   #:use-module (gnu gnunet binding-utils)
@@ -45,13 +44,20 @@
             %free))
 
 
+(define (generate n x)
+  "Generates a list of length N which elements are X."
+  (if (zero? n)
+      '()
+      (cons x (generate (1- n) x))))
+
+
 (define time-relative uint64)
 (define time-absolute uint64)
-(define ecdsa-public-key (list (padding (/ 256 8))))
+(define ecdsa-public-key (generate (/ 256 8 4) uint32))
 (define eddsa-public-key ecdsa-public-key)
-(define eddsa-signature (list (padding (/ 256 8))
-                              (padding (/ 256 8))))
-(define hashcode (list (padding 16 uint32)))
+(define eddsa-signature (list eddsa-public-key
+                              eddsa-public-key))
+(define hashcode (list (generate 16 uint32)))
 
 (define gnunet-ok            1)
 (define gnunet-system-error -1)

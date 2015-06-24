@@ -114,7 +114,7 @@ THUNK should be a function of one argument: a list of reasons (as keywords)."
                       '(* *)))
 
 (define (default-error-handler key . args)
-  (simple-format #t "GNUNET SHUTDOWN: ~a ~a\n" key args)
+  (simple-format #t "GNUNET SHUTDOWN: ~s ~s\n" key args)
   (schedule-shutdown!))
 
 (define* (call-with-scheduler config thunk

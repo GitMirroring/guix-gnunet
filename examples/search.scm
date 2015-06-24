@@ -1,5 +1,5 @@
 #!/usr/bin/guile \
--e main -s
+-e (@\ (gnunet-search)\ main) -L . -s
 !#
 ;;;; Copyright © 2015 Rémi Delrue <asgeir@free.fr>
 ;;;; 
@@ -24,22 +24,54 @@
   #:use-module (gnu gnunet fs uri)
   #:use-module (gnu gnunet fs progress-info)
   #:use-module (gnu gnunet configuration)
-  #:use-module (gnu gnunet scheduler))
+  #:use-module (gnu gnunet scheduler)
+  #:export     (main))
+
+;; (use-modules (ice-9 match))
+;; (use-modules (system foreign))
+;; (use-modules (gnu gnunet container metadata))
+;; (use-modules (gnu gnunet fs))
+;; (use-modules (gnu gnunet fs uri))
+;; (use-modules (gnu gnunet fs progress-info))
+;; (use-modules (gnu gnunet configuration))
+;; (use-modules (gnu gnunet scheduler))
 
 (define config-file "~/.gnunet/gnunet.conf")
 (define count-limit 10)
 
 
-(define (result-cb info)
-  (simple-format #t "RESULT! ~a\n" info))
+(define (result-cb %info)
+  (match (parse-c-progress-info %info)
+    (((context cctx pctx query duration anonymity
+	       (metadata uri result applicability-rank)) status handle)
+     (match (parse-c-struct result '(* * * *)) ; incomplete parse of result
+       ((_ _ %uri %metadata)
+	(let* ((uri  (uri->string (wrap-uri %uri)))
+	       (meta (wrap-metadata %metadata))
+	       (result-directory? (is-directory? meta))
+	       (result-filename (metadata-ref meta #:original-filename)))
+	  (cond ((and result-directory?
+		      (string-null? result-filename))
+		 (simple-format #t
+				"gnunet-download -o \"collection.gnd\" -R ~a\n"
+				uri))
+		(result-directory?
+		 (simple-format #t
+				"gnunet-download -o \"~a.gnd\" -R ~a\n"
+				result-filename uri))
+		((string-null? result-filename)
+		 (simple-format #t "gnunet-download ~a\n"
+				uri))
+		(else
+		 (simple-format #t "gnunet-download -o \"~a\" ~a\n"
+				result-filename uri)))))))))
 
 (define (main args)
   (let ((config (load-configuration config-file)))
     (define (first-task _)
       (let ((search-service
 	     (search-service-open config #:result result-cb)))
-	(simple-format #t "Search service opened (~a)\n" search-service)
-	(let ((current-search (start-ksk-search search-service args)))
+	(let ((current-search (start-ksk-search search-service (cdr args))))
 	  ;; adds a timeout in 5 seconds
 	  (add-task! (lambda (_)
 		       (stop-search current-search))

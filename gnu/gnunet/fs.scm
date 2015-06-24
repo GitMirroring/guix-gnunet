@@ -20,6 +20,7 @@
   #:use-module (gnu gnunet binding-utils)
   #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet configuration)
+  #:use-module (gnu gnunet container metadata)
   #:use-module (gnu gnunet fs uri)
   #:use-module (gnu gnunet fs progress-info)
   #:export (search-service-open
@@ -99,8 +100,7 @@
   (%gnunet-fs-start config "gnunet-search" progress-cb))
 
 (define (start-ksk-search handle keywords)
-  (let ((uri (make-ksk-uri keywords)))
-    (simple-format #t "Starting search on ~a\n" (uri->string uri))
+  (let ((uri (apply make-ksk-uri keywords)))
     (%search-start handle (unwrap-uri uri) 0 0 %null-pointer)))
 
 (define (stop-search handle)
@@ -111,4 +111,4 @@
 (define (is-directory? metadata)
   "Checks some search result’s METADATA if its mime-type matches
 GNUNET_FS_DIRECTORY_MIME."
-  (= gnunet-yes (%test-for-directory metadata)))
+  (= gnunet-yes (%test-for-directory (unwrap-metadata metadata))))

@@ -18,7 +18,6 @@
 (define-module (gnu gnunet configuration)
   #:use-module (srfi srfi-9)
   #:use-module (system foreign)
-  #:use-module (system foreign-padded)
   #:use-module (rnrs bytevectors)
   #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet binding-utils)

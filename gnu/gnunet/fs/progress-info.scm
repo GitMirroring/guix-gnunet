@@ -19,7 +19,7 @@
   #:use-module (ice-9 match)
   #:use-module (srfi srfi-9)
   #:use-module (system foreign)
-  #:use-module (system foreign-padded)
+  #:use-module (system foreign unions)
   #:use-module (rnrs bytevectors)
   #:use-module (gnu gnunet binding-utils)
   #:use-module (gnu gnunet common)
@@ -31,7 +31,7 @@
 
 (define %progress-info-type
   (list                               ; struct GNUNET_FS_ProgressInfo
-   (make-union                        ;  union {…} value
+   (union                             ;  union {…} value
     (list #:publish                   ;  struct {…} publish
 	  '*                          ;   GNUNET_FS_PublishContext *pc;
 	  '*                          ;   GNUNET_FS_FileInformation *fi;
@@ -43,7 +43,7 @@
 	  time-relative               ;   GNUNET_TIME_Relative duration;
 	  uint64                      ;   uint64_t completed;
 	  uint32                      ;   uint32_t anonymity;
-	  (make-union                 ;   union {…} specifics
+	  (union                      ;   union {…} specifics
 	   (list #:progress           ;   struct {…} progress
 		 '*                   ;    void *data;
 		 uint64               ;    uint64_t offset;
@@ -73,7 +73,7 @@
 	  uint64                      ;   uint64_t completed;
 	  uint32                      ;   uint32_t anonymity;
 	  int                         ;   int is_active;
-	  (make-union                 ;   union {…} specifics
+	  (union                      ;   union {…} specifics
 	   (list #:progress           ;   struct {…} progress
 		 '*                   ;    void *data;
 		 uint64               ;    uint64_t offset;
@@ -96,7 +96,7 @@
 	  '*                          ;   GNUNET_FS_Uri *query;
 	  time-relative               ;   GNUNET_TIME_RELATIVE duration;
 	  uint32                      ;   uint32_t anonymity;
-	  (make-union                 ;   union {…} specifics
+	  (union                      ;   union {…} specifics
 	   (list #:result             ;   struct {…} result
 		 '*                   ;    GNUNET_CONTAINER_MetaData *m…;
 		 '*                   ;    GNUNET_FS_Uri *uri;
@@ -143,7 +143,7 @@
 	  time-relative               ;   GNUNET_TIME_Relative eta;
 	  time-relative               ;   GNUNET_TIME_Relative duration;
 	  uint64                      ;   uint64_t completed;
-	  (make-union                 ;   union {…} specifics
+	  (union                      ;   union {…} specifics
 	   (list #:progress           ;   struct {…} progress
 		 '*                   ;    void *data;
 		 uint64               ;    uint64_t offset;
@@ -210,20 +210,6 @@
   (or (rassoc-ref progress-info-status-alist status)
       (throw 'invalid-arg "progress-info-status->integer" status)))
 
-(define (progress-info-get-type value specifics)
-  "Returns the type specification of struct GNUNET_FS_ProgressInfo
-when its union `value` is VALUE and its union `specifics` is
-SPECIFICS."
-  (define (replace-specifics-union type)
-    (match type
-      ((? union?) (union-ref specifics type))
-      (_ type)))
-  (define (replace-value-union type)
-    (match type
-      ((? union?) (map replace-specifics-union (union-ref value type)))
-      (_ type)))
-  (map replace-value-union %progress-info-type))
-
 (define (progress-info-status pointer)
   "Returns the status of a struct GNUNET_FS_ProgressInfo as a list of
 two keywords. If status is unknown, raises an error."
@@ -234,8 +220,8 @@ two keywords. If status is unknown, raises an error."
     (integer->progress-info-status code)))
 
 (define (parse-c-progress-info pointer)
-  (parse-c-struct pointer (apply progress-info-get-type
-				 (progress-info-status pointer))))
+  (apply parse-c-struct* pointer %progress-info-type
+         (progress-info-status pointer)))
 
 
 ;;; incomplete mapping of GNUNET_FS_SearchResult
