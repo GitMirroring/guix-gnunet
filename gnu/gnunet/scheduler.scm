@@ -85,9 +85,12 @@
     (#:prerequisite-done . 32)))
 
 (define (reason-list->number . reasons)
+  (define (reason->number r)
+    (or (assq-ref reasons-alist r)
+        (throw 'invalid-arg "reason->number" r)))
   (fold (lambda (reason result)
-	  (logand (assq-ref reasons-alist reason) result))
-	0 reasons-alist))
+	  (logand (reason->number reason) result))
+	0 reasons))
 
 (define (number->reason-list n)
   (fold (lambda (reason result)

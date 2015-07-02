@@ -64,8 +64,8 @@
 (define gnunet-yes           1)
 (define gnunet-no            0)
 
-(define gnunet-util-ffi (dynamic-link "/usr/local/lib/libgnunetutil"))
-(define gnunet-fs-ffi   (dynamic-link "/usr/local/lib/libgnunetfs"))
+(define gnunet-util-ffi (dynamic-link "libgnunetutil"))
+(define gnunet-fs-ffi   (dynamic-link "libgnunetfs"))
 
 
 (define-syntax define-foreign-definer
