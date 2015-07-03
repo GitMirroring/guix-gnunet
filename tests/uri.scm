@@ -23,9 +23,17 @@
 (test-begin "test-fs-uri")
 
 ;; make-ksk-uri
-(test-error 'invalid-arg (make-ksk-uri))
+(test-error 'invalid-arg (make-ksk-uri-pointer))
 
 (define test-uri (make-ksk-uri "+foo" "bar" "baz"))
+
+;; make-sks-uri
+
+(define test-ns "M2OC987U9LFJHQ8LC9SLCV4Q0ONHJV7FMTFQ2VRPE0M9R9MK5860")
+
+(test-error 'invalid-arg (make-sks-uri-pointer test-ns ""))
+
+(test-assert (uri? (make-sks-uri test-ns "foo")))
 
 ;; uri->string
 (test-assert (not (string-null? (uri->string test-uri))))

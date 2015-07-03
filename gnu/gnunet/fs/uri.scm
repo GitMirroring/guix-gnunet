@@ -29,18 +29,18 @@
             uri?
             make-ksk-uri
             make-ksk-uri-pointer
+            make-sks-uri
+            make-sks-uri-pointer
             wrap-uri
             unwrap-uri
             uri-type
-            uri-keywords
             uri->string))
 
 (define-record-type <uri>
-  (%wrap-uri pointer type keywords)
+  (%wrap-uri pointer type)
   uri?
   (pointer  unwrap-uri)
-  (type     uri-type)
-  (keywords uri-keywords))
+  (type     uri-type))
 
 
 ;; (define %file-identifier-type
@@ -72,15 +72,18 @@
 
 (define-gnunet-fs %uri-ksk-create
   "GNUNET_FS_uri_ksk_create" : '(* *) -> '*)
-
 
+(define-gnunet-fs %uri-sks-create
+  "GNUNET_FS_uri_sks_create" : '(* *) -> '*)
+
+
 (define (keyword-list->string keywords)
   (string-concatenate/shared (interleave " " keywords)))
 
 (define* (wrap-uri pointer #:key (finalize #f))
   (when finalize
     (set-pointer-finalizer! pointer %uri-destroy))
-  (%wrap-uri pointer (%uri-get-type pointer) #f))
+  (%wrap-uri pointer (%uri-get-type pointer)))
 
 (define (make-ksk-uri-pointer . keywords)
   "Create a foreign pointer to a KSK URI from a list of strings KEYWORDS."
@@ -97,13 +100,24 @@
           ((eq? %null-pointer %uri)
            (%free %error-msg) ; we don’t use error-msg 
            (throw 'invalid-arg "make-ksk-uri-pointer" keywords))
-          (else
-           (set-pointer-finalizer! %uri %uri-destroy)))
-    %uri))
+          (else %uri))))
 
 (define (make-ksk-uri . keywords)
   "Create an <uri> of type #:ksk from the list of strings KEYWORDS."
-  (%wrap-uri (apply make-ksk-uri-pointer keywords) #:ksk keywords))
+  (%wrap-uri (apply make-ksk-uri-pointer keywords) #:ksk))
+
+(define (make-sks-uri-pointer namespace identifier)
+  (when (string-null? identifier)
+    (throw 'invalid-arg "make-sks-uri-pointer" identifier))
+  ;; GNUNET_FS_uri_sks_create cannot return a NULL pointer; on memory shortage,
+  ;; it aborts.
+  (%uri-sks-create (string->data-pointer namespace (/ 256 8))
+                   (string->pointer identifier)))
+
+;;+TODO: divide <uri> into four types (ksk, sks, chk, loc) and ship valuable
+;;       information, such as namespace & identifier (for the sks URIs).
+(define (make-sks-uri namespace identifier)
+  (wrap-uri (make-sks-uri-pointer namespace identifier) #:finalize #t))
 
 (define (%uri-get-type pointer)
   (let* ((bv   (pointer->bytevector pointer (sizeof unsigned-int)))

@@ -23,10 +23,11 @@
   #:use-module (gnu gnunet container metadata)
   #:use-module (gnu gnunet fs uri)
   #:use-module (gnu gnunet fs progress-info)
-  #:export (search-service-open
-            start-ksk-search
+  #:export (open-filesharing-service
+            start-search
             stop-search
             is-directory?))
+
 
 (define struct-fs-handle
   (list '* '* '* '* '* '* '* '* '* '* '* '* '* '* time-relative
@@ -43,6 +44,7 @@
 
 (define default-max-parallel-downloads 16)
 (define default-max-parallel-requests (* 1024 10))
+
 
 (define-gnunet-fs %search-start
   "GNUNET_FS_search_start" : (list '* '* uint32 unsigned-int '*) -> '*)
@@ -61,14 +63,17 @@
 
 ;; This is a temporary replacement for the actual GNUNET_FS_start function that
 ;; is variadic and, hence, not currently handlable by Guile’s Dynamic FFI.
-;; 
+;;
+;;+TODO: dynamically allocate the entire structure & client-name, so that we can
+;;      call GNUNET_FS_stop on the returned handle.
+;;
 ;;+TODO: replace value for avg_block_latency with a call to a function
 ;;       akin `(time-relative #:minutes 1)`
-(define (%gnunet-fs-start config client-name progress-callback)
+(define (%fs-start %config %client-name %progress-callback)
   (make-c-struct struct-fs-handle
-		 (list (unwrap-configuration config)
-		       (string->pointer client-name)
-		       (progress-callback->pointer progress-callback)
+		 (list %config
+		       %client-name
+		       %progress-callback
 		       %null-pointer	        ; progress-cb closure
 		       %null-pointer	        ; top_head
 		       %null-pointer	        ; top_tail
@@ -87,24 +92,25 @@
 		       default-max-parallel-downloads
 		       default-max-parallel-requests)))
 
-(define* (search-service-open config
-                              #:key resume resume-result suspend result
-                                    result-namespace update error
-                                    paused continued result-stopped
-                                    result-suspend stopped
-                              #:rest callbacks)
-  (define (progress-cb %progress-info)
-    (let* ((status   (cadr (progress-info-status %progress-info)))
-           (callback (getf callbacks status)))
-      (when callback (callback %progress-info))))
-  (%gnunet-fs-start config "gnunet-search" progress-cb))
+(define (open-filesharing-service config client-name progress-callback)
+  "Set up and return a handle to the filesharing service. CONFIG must be a
+configuration handle, CLIENT-NAME a string (a priori the name of your program),
+and PROGRESS-CALLBACK a function of one arg (a foreign pointer to a `struct
+GNUNET_FS_ProgressInfo`) that will be called every time something happens in the
+filesharing service (a search is started, a download is completed, etc.)."
+  (when (null? client-name)
+    (throw 'invalid-arg "open-filesharing-service" client-name))
+  (%fs-start (unwrap-configuration config)
+             (string->pointer client-name)
+             (progress-callback->pointer progress-callback)))
 
-(define (start-ksk-search handle keywords)
-  (let ((uri (apply make-ksk-uri keywords)))
-    (%search-start handle (unwrap-uri uri) 0 0 %null-pointer)))
+(define (start-search filesharing-handle uri)
+  (%search-start filesharing-handle
+                 (unwrap-uri uri)
+                 0 0 %null-pointer))
 
-(define (stop-search handle)
-  (%search-stop handle))
+(define (stop-search search-handle)
+  (%search-stop search-handle))
 
 ;;+TODO: should be (is-directory? search-result) or
 ;;       (result-is-directory? result)

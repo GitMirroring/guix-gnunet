@@ -28,6 +28,7 @@
             time-relative
             time-absolute
             ecdsa-public-key
+            ecdsa-public-key?
             eddsa-public-key
             eddsa-signature
             hashcode
@@ -41,7 +42,9 @@
 
             %make-blob-pointer
             %malloc
-            %free))
+            %free
+
+            string->data-pointer))
 
 
 (define (generate n x)
@@ -58,6 +61,10 @@
 (define eddsa-signature (list eddsa-public-key
                               eddsa-public-key))
 (define hashcode (list (generate 16 uint32)))
+
+(define (ecdsa-public-key? key)
+  (and (string? key)
+       (= (/ 258 8) (string-length key))))
 
 (define gnunet-ok            1)
 (define gnunet-system-error -1)
@@ -82,6 +89,11 @@
 
 (define-gnunet %xfree   "GNUNET_xfree_"   : (list '* '* int)     -> void)
 (define-gnunet %xmalloc "GNUNET_xmalloc_" : (list size_t '* int) -> '*)
+
+;; this function is needed to convert ASCII public keys to a format GNUnet can
+;; understand.
+(define-gnunet %string-to-data
+  "GNUNET_STRINGS_string_to_data" : (list '* size_t '* size_t) -> int)
 
 
 (define %xfilename (string->pointer "guile"))
@@ -108,4 +120,12 @@
 ;;   (syntax-rules ()
 ;;     ((_ (config-file-name) thunk)
 ;;      (let ((cfg-handle (load-configuration config-file-name)))
-       
+
+(define (string->data-pointer str data-len)
+  (let* ((%data (bytevector->pointer (make-bytevector data-len 0)))
+         (ret   (%string-to-data (string->pointer str) (string-length str)
+                                 %data data-len)))
+    (when (not (= gnunet-ok ret))
+      (throw 'invalid-result "string->data-pointer" "%string-to-data"
+             (list str data-len)))
+    %data))
