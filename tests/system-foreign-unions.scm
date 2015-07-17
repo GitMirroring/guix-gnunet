@@ -67,8 +67,10 @@
 	      (union-ref-padded simple-case  #:foo))
   ;; test for structures trailing padding
   (test-equal (list uint8 (pad (+ 3 2 2)))
-	      (union-ref-padded complex-case #:bar)))
-
+	      (union-ref-padded complex-case #:bar))
+  ;; test for unused union
+  (test-equal (list (pad 2))
+              (union-ref-padded simple-case #f)))
 
 ;; replace-unions
 ;;+TODO: replace ad-hoc alignment values with (sizeof* _) and
@@ -88,12 +90,16 @@
 	      (replace-unions simple-case '(#:foo)))
   (test-equal (list int16 (list int8 (pad (+ 1 1 1))) int16)
 	      (replace-unions simple-case '(#:bar)))
+  (test-equal (list int16 (list (pad 4)) int16)
+              (replace-unions simple-case (list #f)))
   (test-equal (list int16 (list int32 (list int16 int16) int8) int16)
 	      (replace-unions nested-case '(#:foo #:alice)))
   (test-equal (list int16 (list int32 (list int8 (pad (+ 1 2))) int8) int16)
 	      (replace-unions nested-case '(#:foo #:bob)))
   (test-equal (list int16 (list int8 (pad (+ 3 (+ 2 2) 1 3))) int16)
-	      (replace-unions nested-case '(#:bar))))
+	      (replace-unions nested-case '(#:bar)))
+  (test-equal (list int16 (list int32 (list (pad (+ 2 2))) int8) int16)
+              (replace-unions nested-case '(#:foo #f))))
 
 ;;+TODO: write-c-struct*
 ;;+TODO: read-c-struct*

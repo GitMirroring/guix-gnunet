@@ -196,6 +196,15 @@
     (36 #:unindex  #:stopped)
     (37 #:publish  #:progress-directory)))
 
+;; An alist of each “sub”-status featuring a non-empty “specifics” field in
+;; `struct GNUNET_FS_ProgressInfo`.
+(define has-specifics-alist
+  '((#:publish #:progress #:progress-directory #:resume #:completed #:error)
+    (#:download #:progress #:start #:resume #:error)
+    (#:search #:result #:resume-result #:update #:result-suspend
+              #:result-stopped #:resume #:error #:ns)
+    (#:unindex #:progress #:resume #:error)))
+
 (define %search-result-type
   (list '* '* '* '* '* '* '* '* '* '* '* '* hashcode
         '* time-absolute time-relative
@@ -210,18 +219,30 @@
   (or (rassoc-ref progress-info-status-alist status)
       (throw 'invalid-arg "progress-info-status->integer" status)))
 
-(define (progress-info-status pointer)
+(define (has-specifics? status)
+  "Return #t if STATUS features a non-empty “specifics” field in `struct
+GNUNET_FS_ProgressInfo`."
+  (let ((specifics-list (assq-ref has-specifics-alist (car status))))
+    (when (not specifics-list)
+      (throw 'invalid-arg "has-specifics?" status))
+    (not (not (memq (cadr status) specifics-list)))))
+
+(define* (progress-info-status pointer #:optional replace-absent-specifics)
   "Returns the status of a struct GNUNET_FS_ProgressInfo as a list of
 two keywords. If status is unknown, raises an error."
   (let* ((size	 (sizeof unsigned-int))
 	 (offset (sizeof* (car %progress-info-type)))
 	 (bv	 (pointer->bytevector pointer size offset))
-	 (code	 (bytevector-uint-ref bv 0 (native-endianness) size)))
-    (integer->progress-info-status code)))
+	 (code	 (bytevector-uint-ref bv 0 (native-endianness) size))
+         (status (integer->progress-info-status code)))
+    (if (and replace-absent-specifics
+             (not (has-specifics? status)))
+        (list (car status) #f)
+        status)))
 
 (define (parse-c-progress-info pointer)
   (apply parse-c-struct* pointer %progress-info-type
-         (progress-info-status pointer)))
+         (progress-info-status pointer #t)))
 
 
 ;;; incomplete mapping of GNUNET_FS_SearchResult

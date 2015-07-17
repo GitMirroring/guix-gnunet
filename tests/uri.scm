@@ -22,6 +22,11 @@
 
 (test-begin "test-fs-uri")
 
+;; parse-uri
+(test-error 'invalid-arg (parse-uri ""))
+(let ((uri (parse-uri "gnunet://fs/ksk/trek")))
+  (test-equal #:ksk (uri-type uri)))
+
 ;; make-ksk-uri
 (test-error 'invalid-arg (make-ksk-uri-pointer))
 

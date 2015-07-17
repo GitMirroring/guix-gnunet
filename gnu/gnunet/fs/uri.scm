@@ -27,6 +27,7 @@
   #:use-module (gnu gnunet binding-utils)
   #:export (<uri>
             uri?
+            parse-uri
             make-ksk-uri
             make-ksk-uri-pointer
             make-sks-uri
@@ -34,6 +35,7 @@
             wrap-uri
             unwrap-uri
             uri-type
+            uri-file-size
             uri->string))
 
 (define-record-type <uri>
@@ -70,11 +72,17 @@
 (define-gnunet-fs %uri->string
   "GNUNET_FS_uri_to_string" : '(*) -> '*)
 
+(define-gnunet-fs %uri-parse
+  "GNUNET_FS_uri_parse" : '(* *) -> '*)
+
 (define-gnunet-fs %uri-ksk-create
   "GNUNET_FS_uri_ksk_create" : '(* *) -> '*)
 
 (define-gnunet-fs %uri-sks-create
   "GNUNET_FS_uri_sks_create" : '(* *) -> '*)
+
+(define-gnunet-fs %uri-chk-get-file-size
+  "GNUNET_FS_uri_chk_get_file_size" : '(*) -> uint64)
 
 
 (define (keyword-list->string keywords)
@@ -84,6 +92,22 @@
   (when finalize
     (set-pointer-finalizer! pointer %uri-destroy))
   (%wrap-uri pointer (%uri-get-type pointer)))
+
+(define (parse-uri str)
+  (when (or (null? str) (string-null? str))
+    (throw 'invalid-arg "parse-uri" str))
+  (let* ((%error-message-ptr (%make-blob-pointer))
+         (%uri (%uri-parse (string->pointer str) %error-message-ptr))
+         (%error-message (dereference-pointer %error-message-ptr)))
+    (cond ((and (eq? %null-pointer %uri)
+                (eq? %null-pointer %error-message))
+           (throw 'invalid-result "parse-uri" "%uri-parse"
+                  (list str %error-message-pointer)))
+          ((eq? %null-pointer %uri)
+           (%free %error-message) ; we don’t use error-message
+           (throw 'invalid-arg "parse-uri" str))
+          (else
+           (wrap-uri %uri #:finalize #t)))))
 
 (define (make-ksk-uri-pointer . keywords)
   "Create a foreign pointer to a KSK URI from a list of strings KEYWORDS."
@@ -100,7 +124,8 @@
           ((eq? %null-pointer %uri)
            (%free %error-msg) ; we don’t use error-msg 
            (throw 'invalid-arg "make-ksk-uri-pointer" keywords))
-          (else %uri))))
+          (else (set-pointer-finalizer! %uri %uri-destroy)))
+    %uri))
 
 (define (make-ksk-uri . keywords)
   "Create an <uri> of type #:ksk from the list of strings KEYWORDS."
@@ -128,6 +153,13 @@
       ((1) #:sks)
       ((2) #:ksk)
       ((3) #:loc))))
+
+(define (uri-file-size uri)
+  "Return the size of the file pointed by URI. Raises an invalid-arg error if
+URI is not a chk uri."
+  (when (not (eq? #:chk (uri-type uri)))
+    (throw 'invalid-arg "uri-file-size" uri))
+  (%uri-chk-get-file-size (unwrap-uri uri)))
 
 (define (uri->string uri)
   (let ((%str (%uri->string (unwrap-uri uri))))

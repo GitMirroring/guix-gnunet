@@ -128,11 +128,14 @@ assoc. list that was given to `union` without its keys)."
 	(else (sizeof type))))
 
 (define (union-ref-padded union key)
-  (let* ((type   (union-ref union key))
-	 (offset (- (sizeof* union) (sizeof* type))))
-    (append type (if (> offset 0)
-		     (list (pad offset))
-		     '()))))
+  (cond (key
+         (let* ((type   (union-ref union key))
+                (offset (- (sizeof* union) (sizeof* type))))
+           (append type (if (> offset 0)
+                            (list (pad offset))
+                            '()))))
+        (else
+         (list (pad (sizeof* union))))))
 
 (define (replace-unions types union-refs)
   (let* ((stack         (list-copy union-refs)))

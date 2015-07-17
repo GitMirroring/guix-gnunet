@@ -26,6 +26,8 @@
   #:export (open-filesharing-service
             start-search
             stop-search
+            start-download
+            stop-download
             is-directory?))
 
 
@@ -51,6 +53,13 @@
 
 (define-gnunet-fs %search-stop
   "GNUNET_FS_search_stop"  : (list '*) -> void)
+
+(define-gnunet-fs %download-start
+  "GNUNET_FS_download_start" :
+    (list '* '* '* '* '* uint64 uint64 uint32 unsigned-int '* '*) -> '*)
+
+(define-gnunet-fs %download-stop
+  "GNUNET_FS_download_stop"  : (list '* int) -> void)
 
 (define-gnunet-fs %test-for-directory
   "GNUNET_FS_meta_data_test_for_directory" : (list '*) -> int)
@@ -111,6 +120,15 @@ filesharing service (a search is started, a download is completed, etc.)."
 
 (define (stop-search search-handle)
   (%search-stop search-handle))
+
+(define (start-download filesharing-handle uri filename)
+  (%download-start filesharing-handle (unwrap-uri uri) %null-pointer
+                   (string->pointer filename) %null-pointer 0
+                   (uri-file-size uri) 0 0 %null-pointer %null-pointer))
+
+(define* (stop-download download-handle #:key delete-incomplete?)
+  (%download-stop download-handle (if delete-incomplete? 1 0)))
+
 
 ;;+TODO: should be (is-directory? search-result) or
 ;;       (result-is-directory? result)
