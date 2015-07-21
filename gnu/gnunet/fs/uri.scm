@@ -36,7 +36,9 @@
             unwrap-uri
             uri-type
             uri-file-size
-            uri->string))
+            uri->string
+
+            keyword-list->string))
 
 (define-record-type <uri>
   (%wrap-uri pointer type)

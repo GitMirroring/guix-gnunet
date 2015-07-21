@@ -22,6 +22,10 @@
 
 (test-begin "test-fs-uri")
 
+;; keyword-list->string
+(test-equal "" (keyword-list->string '()))
+(test-equal "foo bar baz" (keyword-list->string '("foo" "bar" "baz")))
+
 ;; parse-uri
 (test-error 'invalid-arg (parse-uri ""))
 (let ((uri (parse-uri "gnunet://fs/ksk/trek")))

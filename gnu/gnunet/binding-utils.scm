@@ -32,6 +32,7 @@
             rassoc-ref
 
             string->pointer*
+            pointer->string*
             make-c-struct*))
 
 (define (getf plist value)
@@ -73,4 +74,7 @@
   "Return a foreign pointer to a nul-terminated copy of STRING, or %null-pointer
 if STRING is empty (\"\")."
   (if (string=? "" string) %null-pointer (string->pointer string)))
+
+(define (pointer->string* ptr)
+  (if (eq? %null-pointer ptr) #f (pointer->string ptr)))
 

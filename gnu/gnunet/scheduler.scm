@@ -26,6 +26,7 @@
             call-with-scheduler
 	    add-task!
 	    set-next-task!
+            cancel-task!
             schedule-shutdown!))
 
 
@@ -51,6 +52,8 @@
 (define-gnunet %add-delayed-with-priority
   "GNUNET_SCHEDULER_add_delayed_with_priority" :
   (list time-relative unsigned-int '* '*) -> '*)
+
+(define-gnunet cancel-task! "GNUNET_SCHEDULER_cancel" : '(*) -> '*)
 
 (define-gnunet %speedup-start "GNUNET_SPEEDUP_start_" : '(*)  -> int)
 (define-gnunet %speedup-stop  "GNUNET_SPEEDUP_stop_"  : '() -> void)

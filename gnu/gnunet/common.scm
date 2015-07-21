@@ -24,6 +24,8 @@
             gnunet-system-error
             gnunet-yes
             gnunet-no
+            bool->int
+            int->bool
 
             time-relative
             time-absolute
@@ -96,6 +98,13 @@
   "GNUNET_STRINGS_string_to_data" : (list '* size_t '* size_t) -> int)
 
 
+(define (bool->int x) (if x gnunet-yes gnunet-no))
+(define (int->bool x)
+  (cond ((= gnunet-yes x)          #t)
+        ((= gnunet-no x)           #f)
+        ((= gnunet-system-error x) #:system-error)
+        (else                      #:unknown)))
+
 (define %xfilename (string->pointer "guile"))
 
 (define (%free pointer)
