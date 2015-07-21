@@ -18,7 +18,6 @@
 (define-module (gnu gnunet binding-utils)
   #:use-module (ice-9 match)
   #:use-module ((srfi srfi-1) #:select (find))
-  #:use-module ((rnrs base) #:select (assert))
   #:use-module (rnrs bytevectors)
   #:use-module (system foreign)
   #:export (getf
@@ -67,6 +66,7 @@
   (if (or (null? lst) (null? (cdr lst)))
       lst
       (cons (car lst) (%interleave (cdr lst)))))
+
 
 ;;; FFI utilities
 
@@ -77,4 +77,3 @@ if STRING is empty (\"\")."
 
 (define (pointer->string* ptr)
   (if (eq? %null-pointer ptr) #f (pointer->string ptr)))
-

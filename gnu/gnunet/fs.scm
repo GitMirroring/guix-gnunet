@@ -24,6 +24,7 @@
   #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet configuration)
   #:use-module (gnu gnunet container metadata)
+  #:use-module (gnu gnunet identity)
   #:use-module (gnu gnunet fs uri)
   #:use-module (gnu gnunet fs progress-info)
   #:use-module (gnu gnunet scheduler)
@@ -293,14 +294,27 @@ filesharing service (a search is started, a download is completed, etc.)."
   (%download-stop download-handle (if delete-incomplete? gnunet-yes gnunet-no)))
 
 (define* (start-publish filesharing-handle file-information
-                        #:key namespace namespace-identifier
+                        #:key namespace identifier
                         update-identifier simulate?)
   "Publish a file or a directory. If SIMULATE? is #t, no data will be stored in
-the datastore."
-  (let ((%namespace    (or namespace %null-pointer))
-        (%namespace-id (or namespace-identifier %null-pointer))
-        (%update-id    (or update-identifier %null-pointer))
-        (%option       (if simulate? gnunet-yes gnunet-no)))
+the datastore.
+
+By default, publishing is made in the global namespace (keywords extracted from
+the file are used to identify it). If NAMESPACE is set (to an instance of
+<ego>), then IDENTIFIER should also be set (to a string that will be used to
+identify the publication in place of the extracted keywords)."
+  ;; if namespace is set, identifier must be, and conversely
+  (when (or (and namespace (not identifier))
+            (and identifier (not namespace)))
+    (throw 'invalid-arg "start-publish" namespace identifier))
+  ;; update-identifier has no sense if namespace is #f
+  (when (and update-identifier (not namespace))
+    (throw 'invalid-arg "start-publish" namespace update-identifier))
+  (let ((%namespace  (if namespace  (unwrap-ego namespace) %null-pointer))
+        (%identifier (if identifier (string->pointer identifier) %null-pointer))
+        (%update-id  (if update-identifier (string->pointer update-identifier)
+                         %null-pointer))
+        (%option     (if simulate?  gnunet-yes gnunet-no)))
     (%publish-start filesharing-handle file-information
                     %namespace %namespace-id %update-id %option)))
 
