@@ -310,13 +310,13 @@ identify the publication in place of the extracted keywords)."
   ;; update-identifier has no sense if namespace is #f
   (when (and update-identifier (not namespace))
     (throw 'invalid-arg "start-publish" namespace update-identifier))
-  (let ((%namespace  (if namespace  (unwrap-ego namespace) %null-pointer))
+  (let ((%priv       (if namespace  (ego-private-key namespace)  %null-pointer))
         (%identifier (if identifier (string->pointer identifier) %null-pointer))
         (%update-id  (if update-identifier (string->pointer update-identifier)
                          %null-pointer))
-        (%option     (if simulate?  gnunet-yes gnunet-no)))
-    (%publish-start filesharing-handle file-information
-                    %namespace %namespace-id %update-id %option)))
+        (%simulate?  (if simulate?  gnunet-yes gnunet-no)))
+    (%publish-start filesharing-handle file-information %priv %identifier
+                    %update-id %simulate?)))
 
 (define (stop-publish publish-handle)
   "Stops a publication.

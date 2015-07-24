@@ -17,6 +17,7 @@
 
 (define-module (gnu gnunet identity)
   #:use-module (srfi srfi-9)
+  #:use-module (srfi srfi-9 gnu)
   #:use-module (system foreign)
   #:use-module (rnrs bytevectors)
   #:use-module (gnu gnunet common)
@@ -39,31 +40,37 @@
 
 
 (define-record-type <ego>
-  ego?
   (wrap-ego pointer)
+  ego?
   (pointer unwrap-ego))
 
+(set-record-type-printer! <ego>
+  (lambda (ego port)
+    (write-char #\< port)
+    (display "ego")
+    (display (unwrap-ego ego) port)
+    (write-char #\> port)))
 
-(define-gnunet %get-private-key
+(define-gnunet-id %get-private-key
   "GNUNET_IDENTITY_ego_get_private_key" : '(*)   -> '*)
-(define-gnunet %get-public-key
+(define-gnunet-id %get-public-key
   "GNUNET_IDENTITY_ego_get_public_key"  : '(* *) -> void)
 
-(define-gnunet %identity-connect
+(define-gnunet-id %identity-connect
   "GNUNET_IDENTITY_connect"    : '(* * *) -> '*)
-(define-gnunet %identity-disconnect
+(define-gnunet-id %identity-disconnect
   "GNUNET_IDENTITY_disconnect" : '(*)     -> void)
 
-(define-gnunet %identity-get
+(define-gnunet-id %identity-get
   "GNUNET_IDENTITY_get"      : '(* * * *)   -> '*)
-(define-gnunet %identity-set!
+(define-gnunet-id %identity-set!
   "GNUNET_IDENTITY_set"      : '(* * * * *) -> '*)
 
-(define-gnunet %cancel! "GNUNET_IDENTITY_cancel" : '(*) -> void)
+(define-gnunet-id %cancel! "GNUNET_IDENTITY_cancel" : '(*) -> void)
 
-(define-gnunet %ego-lookup
+(define-gnunet-id %ego-lookup
   "GNUNET_IDENTITY_ego_lookup"        : '(* * * *) -> '*)
-(define-gnunet %ego-lookup-cancel!
+(define-gnunet-id %ego-lookup-cancel!
   "GNUNET_IDENTITY_ego_lookup_cancel" : '(*)       -> void)
 
 (define (ego-private-key ego)
@@ -151,7 +158,8 @@ already transmitted to the service."
   "Lookup an ego by NAME.
 
 Return a handle to the lookup that can be cancelled with CANCEL-EGO-LOOKUP!"
-  (when (string-null? name)
+  (when (or (not (string? name))
+            (string-null? name))
     (throw 'invalid-arg "lookup-ego" name))
   (%ego-lookup (unwrap-configuration config) (string->pointer name)
 	       (ego-callback->pointer ego-callback) %null-pointer))

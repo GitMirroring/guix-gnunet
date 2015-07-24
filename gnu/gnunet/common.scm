@@ -41,6 +41,7 @@
             gnunet-fs-ffi
             define-gnunet
             define-gnunet-fs
+            define-gnunet-id
 
             %make-blob-pointer
             %malloc
@@ -73,8 +74,9 @@
 (define gnunet-yes           1)
 (define gnunet-no            0)
 
-(define gnunet-util-ffi (dynamic-link "libgnunetutil"))
-(define gnunet-fs-ffi   (dynamic-link "libgnunetfs"))
+(define gnunet-util-ffi     (dynamic-link "libgnunetutil"))
+(define gnunet-fs-ffi       (dynamic-link "libgnunetfs"))
+(define gnunet-identity-ffi (dynamic-link "libgnunetidentity"))
 
 
 (define-syntax define-foreign-definer
@@ -88,6 +90,7 @@
 
 (define-foreign-definer define-gnunet    gnunet-util-ffi)
 (define-foreign-definer define-gnunet-fs gnunet-fs-ffi)
+(define-foreign-definer define-gnunet-id gnunet-identity-ffi)
 
 (define-gnunet %xfree   "GNUNET_xfree_"   : (list '* '* int)     -> void)
 (define-gnunet %xmalloc "GNUNET_xmalloc_" : (list size_t '* int) -> '*)
