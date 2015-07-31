@@ -18,9 +18,13 @@
 (define-module (test-fs-uri)
   #:use-module (system foreign)
   #:use-module (srfi srfi-64)
+  #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet fs uri))
 
 (test-begin "test-fs-uri")
+
+;; wrap-uri
+(test-error 'invalid-arg (wrap-uri %null-pointer))
 
 ;; keyword-list->string
 (test-equal "" (keyword-list->string '()))
@@ -38,7 +42,8 @@
 
 ;; make-sks-uri
 
-(define test-ns "M2OC987U9LFJHQ8LC9SLCV4Q0ONHJV7FMTFQ2VRPE0M9R9MK5860")
+(define test-pk "M2OC987U9LFJHQ8LC9SLCV4Q0ONHJV7FMTFQ2VRPE0M9R9MK5860")
+(define test-ns (string->data-pointer test-pk (/ 256 8)))
 
 (test-error 'invalid-arg (make-sks-uri-pointer test-ns ""))
 

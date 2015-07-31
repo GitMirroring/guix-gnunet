@@ -25,7 +25,8 @@
             load-configuration
             configuration?
             unwrap-configuration
-            configuration-ref))
+            configuration-ref
+            configuration-value-set?))
 
 (define-record-type <configuration>
   (wrap-configuration pointer)
@@ -40,6 +41,8 @@
   "GNUNET_CONFIGURATION_get_value_number" : '(* * * *) -> int)
 (define-gnunet %get-value-string
   "GNUNET_CONFIGURATION_get_value_string" : '(* * * *) -> int)
+(define-gnunet %configuration-have-value?
+  "GNUNET_CONFIGURATION_have_value"       : '(* * *) -> int)
 
 (define (load-configuration filename)
   "Load GnuNet default configuration (a set of files sometimes placed
@@ -76,3 +79,9 @@ denoted by FILENAME. Returns a configuration handle."
            (pointer->string
             (dereference-pointer (bytevector->pointer result)))))
         #f)))
+
+(define (configuration-value-set? config section option)
+  (= gnunet-ok
+     (%configuration-have-value? (unwrap-configuration config)
+                                 (string->pointer* section)
+                                 (string->pointer* option))))

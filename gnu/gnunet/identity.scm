@@ -17,7 +17,6 @@
 
 (define-module (gnu gnunet identity)
   #:use-module (srfi srfi-9)
-  #:use-module (srfi srfi-9 gnu)
   #:use-module (system foreign)
   #:use-module (rnrs bytevectors)
   #:use-module (gnu gnunet common)
@@ -36,7 +35,8 @@
 	    set-default-ego
 	    cancel-operation!
 	    start-ego-lookup
-	    stop-ego-lookup!))
+	    stop-ego-lookup!
+            ecdsa-public-key->string))
 
 
 (define-record-type <ego>
@@ -44,12 +44,6 @@
   ego?
   (pointer unwrap-ego))
 
-(set-record-type-printer! <ego>
-  (lambda (ego port)
-    (write-char #\< port)
-    (display "ego")
-    (display (unwrap-ego ego) port)
-    (write-char #\> port)))
 
 (define-gnunet-id %get-private-key
   "GNUNET_IDENTITY_ego_get_private_key" : '(*)   -> '*)
@@ -72,6 +66,9 @@
   "GNUNET_IDENTITY_ego_lookup"        : '(* * * *) -> '*)
 (define-gnunet-id %ego-lookup-cancel!
   "GNUNET_IDENTITY_ego_lookup_cancel" : '(*)       -> void)
+
+(define-gnunet %ecdsa-public-key->string
+  "GNUNET_CRYPTO_ecdsa_public_key_to_string" : '(*) -> '*)
 
 (define (ego-private-key ego)
   (%get-private-key (unwrap-ego ego)))
@@ -167,3 +164,9 @@ Return a handle to the lookup that can be cancelled with CANCEL-EGO-LOOKUP!"
 (define (stop-ego-lookup! lookup)
   "Abort an ego lookup attempt."
   (%ego-lookup-cancel! lookup))
+
+(define (ecdsa-public-key->string key)
+  (let* ((%s (%ecdsa-public-key->string key))
+	 (res (pointer->string %s)))
+    (%free %s)
+    res))

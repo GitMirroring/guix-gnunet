@@ -91,6 +91,8 @@
   (string-concatenate/shared (interleave " " keywords)))
 
 (define* (wrap-uri pointer #:key (finalize #f))
+  (when (eq? %null-pointer pointer)
+    (throw 'invalid-arg "wrap-uri" pointer))
   (when finalize
     (set-pointer-finalizer! pointer %uri-destroy))
   (%wrap-uri pointer (%uri-get-type pointer)))
@@ -138,8 +140,7 @@
     (throw 'invalid-arg "make-sks-uri-pointer" identifier))
   ;; GNUNET_FS_uri_sks_create cannot return a NULL pointer; on memory shortage,
   ;; it aborts.
-  (%uri-sks-create (string->data-pointer namespace (/ 256 8))
-                   (string->pointer identifier)))
+  (%uri-sks-create namespace (string->pointer identifier)))
 
 ;;+TODO: divide <uri> into four types (ksk, sks, chk, loc) and ship valuable
 ;;       information, such as namespace & identifier (for the sks URIs).
