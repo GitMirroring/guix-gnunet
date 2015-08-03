@@ -32,7 +32,8 @@
 
             string->pointer*
             pointer->string*
-            make-c-struct*))
+            make-c-struct*
+            or%))
 
 (define (getf plist value)
   (let ((entry (member value plist)))
@@ -77,3 +78,18 @@ if STRING is empty (\"\")."
 
 (define (pointer->string* ptr)
   (if (eq? %null-pointer ptr) #f (pointer->string ptr)))
+
+;; a variant of OR for foreign pointers.
+;; ex:                       (or% 'a 'b) → A
+;;                (or% %null-pointer 'b) → B
+;;     (or% %null-pointer %null-pointer) → #f
+(define-syntax or%
+  (syntax-rules ()
+    ((_ x)       (let ((x* x))
+                   (if (eq? %null-pointer x*)
+                       #f
+                       x*)))
+    ((_ x y ...) (let ((x* x))
+                   (if (eq? %null-pointer x*)
+                       (or% y ...)
+                       x*)))))

@@ -216,8 +216,10 @@ PROGRESS-CB must be a procedure of three arguments:
   (let ((%filename           (string->pointer filename))
         (%disable-extractor? (if disable-extractor? gnunet-yes gnunet-no))
         (%callback           (scan-progress-callback->pointer progress-cb)))
-    (%directory-scan-start %filename %disable-extractor? %null-pointer
-                           %callback %null-pointer)))
+    (or% (%directory-scan-start %filename %disable-extractor? %null-pointer
+                                %callback %null-pointer)
+         (throw 'invalid-result "start-directory-scan" "%directory-scan-start"
+                %null-pointer))))
 
 (define (stop-directory-scan scanner)
   "Abort a scan.
@@ -238,7 +240,7 @@ callback."
 ;; is variadic and, hence, not currently handlable by Guile’s Dynamic FFI.
 ;;
 ;;+TODO: dynamically allocate the entire structure & client-name, so that we can
-;;      call GNUNET_FS_stop on the returned handle.
+;;       call GNUNET_FS_stop on the returned handle.
 ;;
 ;;+TODO: replace value for avg_block_latency with a call to a function
 ;;       akin `(time-relative #:minutes 1)`
@@ -273,22 +275,27 @@ GNUNET_FS_ProgressInfo`) that will be called every time something happens in the
 filesharing service (a search is started, a download is completed, etc.)."
   (when (null? client-name)
     (throw 'invalid-arg "open-filesharing-service" client-name))
-  (%fs-start (unwrap-configuration config)
-             (string->pointer client-name)
-             (progress-callback->pointer progress-callback)))
+  (or% (%fs-start (unwrap-configuration config)
+                  (string->pointer client-name)
+                  (progress-callback->pointer progress-callback))
+       (throw 'invalid-result "open-filesharing-service" "%fs-start"
+              %null-pointer)))
 
 (define (start-search filesharing-handle uri)
-  (%search-start filesharing-handle
-                 (unwrap-uri uri)
-                 0 0 %null-pointer))
+  (or% (%search-start filesharing-handle
+                      (unwrap-uri uri)
+                      0 0 %null-pointer)
+       (throw 'invalid-result "start-search" "%search-start" %null-pointer)))
 
 (define (stop-search search-handle)
   (%search-stop search-handle))
 
 (define (start-download filesharing-handle uri filename)
-  (%download-start filesharing-handle (unwrap-uri uri) %null-pointer
-                   (string->pointer filename) %null-pointer 0
-                   (uri-file-size uri) 0 0 %null-pointer %null-pointer))
+  (or% (%download-start filesharing-handle (unwrap-uri uri) %null-pointer
+                        (string->pointer filename) %null-pointer 0
+                        (uri-file-size uri) 0 0 %null-pointer %null-pointer)
+       (throw 'invalid-result "start-download" "%download-start"
+              %null-pointer)))
 
 (define* (stop-download download-handle #:key delete-incomplete?)
   (%download-stop download-handle (if delete-incomplete? gnunet-yes gnunet-no)))
@@ -315,8 +322,10 @@ identify the publication in place of the extracted keywords)."
         (%update-id  (if update-identifier (string->pointer update-identifier)
                          %null-pointer))
         (%simulate?  (if simulate?  gnunet-yes gnunet-no)))
-    (%publish-start filesharing-handle file-information %priv %identifier
-                    %update-id %simulate?)))
+    (or% (%publish-start filesharing-handle (unwrap-file-information
+                                             file-information) %priv %identifier
+                                             %update-id %simulate?)
+         (throw 'invalid-arg "start-publish" "%publish-start" %null-pointer))))
 
 (define (stop-publish publish-handle)
   "Stops a publication.

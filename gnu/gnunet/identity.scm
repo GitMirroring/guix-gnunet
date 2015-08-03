@@ -116,7 +116,7 @@ IDENTITY-CALLBACK will also be called.
 Returns a handle to the “ego retrieving operation” that can be used to
 cancel it (see CANCEL-OPERATION!)."
   (when (string-null? service)
-    (throw 'invalid-arg "open-identity-service" service))
+    (throw 'invalid-arg "get-default-ego" service))
   (%identity-get identity-handle (string->pointer service)
 		 (identity-callback->pointer identity-callback) %null-pointer))
 
