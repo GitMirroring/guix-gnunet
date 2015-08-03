@@ -28,27 +28,35 @@
   #:use-module (gnu gnunet scheduler)
   #:export     (main))
 
-(define config-file "~/.gnunet/gnunet.conf")
+(define *config-file* "~/.gnunet/gnunet.conf")
+(define *config*      (load-configuration *config-file*))
 
-(define *fs-handle* %null-pointer)
-(define *dl-handle* %null-pointer)
-(define *stderr* (current-error-port))
-(define *count* 1)
+(define *fs-handle* #f)
+(define *dl-handle* #f)
+(define *kill-task* #f)
 
 
-(define (shutdown-task _)
-  (simple-format *stderr* "scheduler run: timeout\n")
-  (force-output *stderr*)
-  (display "Shutdown\n")
-  (simple-format *stderr* "shutdown-task: stopping dl ~a\n" *dl-handle*)
-  (stop-download *dl-handle*)
-  (simple-format *stderr* "shutdown-task: stopped dl\n"))
+(define (main args)
+  "Entry point: simply run FIRST-TASK within GNUnet’s scheduler."
+  (call-with-scheduler *config* (first-task args)))
+
+(define (first-task args)
+  (lambda (_)
+    "Parse the arguments, connect to the filesharing system and launch
+the download."
+    (match args
+      ((binary-name output-filename uri-string)
+       (let ((uri (parse-uri uri-string)))
+	 (set! *fs-handle* (open-filesharing-service *config* binary-name
+						     progress-cb))
+	 (set! *dl-handle* (start-download *fs-handle* uri output-filename))
+	 ;; add a timeout in 5 seconds
+	 (set! *kill-task*
+	   (add-task! (lambda (_)
+			(stop-download *dl-handle*))
+		      #:delay (time-rel #:seconds 5))))))))
 
 (define (progress-cb %info)
-  (simple-format *stderr* "scheduler run: progress-cb ~a ~a\n"
-		 *count* (progress-info-status %info))
-  (force-output *stderr*)
-  (set! *count* (1+ *count*))
   (let ((status (progress-info-status %info)))
     (cond ((equal? status '(#:download #:start))
 	   (match (parse-c-progress-info %info)
@@ -58,22 +66,10 @@
 	  ((equal? status '(#:download #:completed))
 	   (match (parse-c-progress-info %info)
 	     (((%context cctx pctx sctx %uri %filename . _) . _)
-	      (simple-format #t "Downloading `~a' done.\n"
-			     (pointer->string %filename))))))))
-
-(define (main args)
-  (let ((config (load-configuration config-file)))
-    (define (first-task _)
-      (simple-format *stderr* "scheduler run: first-task\n")
-      (force-output *stderr*)
-      (match args
-	((binary-name output-filename uri-string)
-	 (set! *fs-handle* (open-filesharing-service config binary-name
-						     progress-cb))
-	 (let ((uri (parse-uri uri-string)))
-	   (set! *dl-handle* (start-download *fs-handle* uri output-filename))
-	   ;; add a timeout in 5 seconds
-	   (simple-format *stderr* "scheduler add: timeout\n")
-	   (force-output *stderr*)
-	   (add-task! shutdown-task #:delay (time-rel #:seconds 5))))))
-    (call-with-scheduler config first-task)))
+	      (simple-format #t "Downloaded `~a'.\n"
+			     (pointer->string %filename))))
+	   ;; the download is complete, we want to execute the kill-task now
+	   (schedule-shutdown!))
+	  ((equal? status '(#:download #:stopped))
+	   (set-next-task! (lambda (_)
+			     (close-filesharing-service! *fs-handle*)))))))

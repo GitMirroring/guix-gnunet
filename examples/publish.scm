@@ -88,7 +88,6 @@ demanded ego or call IDENTITY-CONTINUATION."
   "The first callback, called repeatedly by the identity service. Set
 NAMESPACE-EGO to the right ego, then continue with
 IDENTITY-CONTINUATION."
-  (display "IDENTITY-CALLBACK\n")
   (cond ((and ego name (string= *namespace-name* name))
 	 (set! *namespace-ego* ego))
 	((and (not ego) (not name)) ; last call
@@ -98,19 +97,16 @@ IDENTITY-CONTINUATION."
 (define (identity-continuation)
   "The second task: open the filesharing service and start a directory
 scan on *FILENAME*."
-  (display "IDENTITY-CONTINUATION\n")
   (cond
    ((or (and *namespace-name* *namespace-ego*)
 	(and (not *namespace-name*) (not *namespace-ego*)))
-    (if *namespace-name*
-	(simple-format #t " -> FILENAME ~a\tNAMESPACE ~a\n" *filename* *namespace-name*)
-	(display " -> FILENAME ~a\n"))
     (set! *fs-handle*   (open-filesharing-service *config* *binary-name*
 						  progress-callback))
     (set! *dir-scanner* (start-directory-scan *filename* dirscan-callback))
     (set! *kill-task*   (add-task! (lambda (_)
 				     (display "Stopping directory scan (unexpected)\n")
-				     (stop-directory-scan *dir-scanner*))
+				     (stop-directory-scan *dir-scanner*)
+				     (close-filesharing-service! *fs-handle*))
 				   #:delay (time-rel #:seconds 5))))
    (else
     (simple-format #t "Error: no ego named ~a has been found!\n"
@@ -122,7 +118,6 @@ scan on *FILENAME*."
   "The second callback, called repeatedly by the directory scanning
 tasks: wait until the scan is finished, interpret its results and
 start the publication by calling DIRSCAN-CONTINUATION."
-  (simple-format #t "DIRSCAN-CALLBACK(~a ~a ~a)\n" filename directory? reason)
   (case reason
     ((#:finished)
      (cancel-task! *kill-task*)
@@ -136,7 +131,6 @@ start the publication by calling DIRSCAN-CONTINUATION."
 
 (define (dirscan-continuation file-info)
   "Start the publication of FILE-INFO."
-  (display "DIRSCAN-CONTINUATION\n")
   (set! *publish-handle*
     (start-publish *fs-handle* file-info
 		   #:namespace *namespace-ego*
@@ -151,7 +145,6 @@ start the publication by calling DIRSCAN-CONTINUATION."
   "The third callback, called repeteadly by the publishing tasks once the
 publication is engaged: when the publication starts, print a little something,
 and when it’s complete print the published file’s URI and stop the publication."
-  (display "PROGRESS-CALLBACK\n")
   (let ((status (progress-info-status %info)))
     (case (cadr status) ; status is of the form (#:publish <something>)
       ((#:start)
@@ -159,7 +152,6 @@ and when it’s complete print the published file’s URI and stop the publicati
 	 (((%context %file-info cctx pctx %filename . _) _ _)
 	  (simple-format #t "Publishing `~a'.\n" (pointer->string %filename)))))
       ((#:completed)
-       (display "3\n")
        (cancel-task! *kill-task*)
        (match (parse-c-progress-info %info)
 	 (((%context %file-info cctx pctx %filename _ _ _ _ _ (%chk-uri)) _ _)
@@ -175,4 +167,5 @@ and when it’s complete print the published file’s URI and stop the publicati
 			   (stop-publish *publish-handle*)))))
       ((#:stopped)
        (display "Publication stopped\n")
-       (schedule-shutdown!)))))
+       (set-next-task! (lambda (_)
+			 (close-filesharing-service! *fs-handle*)))))))

@@ -67,7 +67,7 @@
 
 (define (ego-continuation)
   (cond
-   ((not *ns-ego*) (simple-format #t "Error: ego ~a not found\n" *ns-name*))
+   ((not *ns-ego*) (simple-format #t "Error: ego `~a' not found\n" *ns-name*))
    (else
     (set! *fs-handle*     (open-filesharing-service *config* *binary-name*
 						    progress-callback))
@@ -101,4 +101,7 @@
 		  (simple-format #t "gnunet-download ~a\n" result-uri))
 		 (else
 		  (simple-format #t "gnunet-download -o \"~a\" ~a\n"
-				 result-filename result-uri)))))))))
+				 result-filename result-uri)))))))
+    (when (equal? '(#:search #:stopped) status)
+      (set-next-task!
+       (lambda (_) (close-filesharing-service! *fs-handle*))))))

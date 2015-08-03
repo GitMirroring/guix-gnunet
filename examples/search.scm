@@ -32,28 +32,34 @@
 
 
 (define (progress-cb %info)
-  (when (equal? '(#:search #:result) (progress-info-status %info))
-    (match (parse-c-progress-info %info)
-      (((context _ _ query duration anonymity
-		 (%metadata %uri %result applicability-rank)) _ _)
-       (let* ((uri  (uri->string (wrap-uri %uri)))
-	      (meta (wrap-metadata %metadata))
-	      (result-directory? (is-directory? meta))
-	      (result-filename (metadata-ref meta #:original-filename)))
-	 (cond ((and result-directory?
-		     (string-null? result-filename))
-		(simple-format
-		 #t "gnunet-download -o \"collection.gnd\" -R ~a\n" uri))
-	       (result-directory?
-		(simple-format #t
-			       "gnunet-download -o \"~a.gnd\" -R ~a\n"
-			       result-filename uri))
-	       ((string-null? result-filename)
-		(simple-format #t "gnunet-download ~a\n"
-			       uri))
-	       (else
-		(simple-format #t "gnunet-download -o \"~a\" ~a\n"
-			       result-filename uri))))))))
+  (let ((status (progress-info-status %info)))
+    (when (equal? '(#:search #:result) status)
+      (match (parse-c-progress-info %info)
+	(((context _ _ query duration anonymity
+		   (%metadata %uri %result applicability-rank)) _ _)
+	 (let* ((uri  (uri->string (wrap-uri %uri)))
+		(meta (wrap-metadata %metadata))
+		(result-directory? (is-directory? meta))
+		(result-filename (metadata-ref meta #:original-filename)))
+	   (cond ((and result-directory?
+		       (string-null? result-filename))
+		  (simple-format
+		   #t "gnunet-download -o \"collection.gnd\" -R ~a\n" uri))
+		 (result-directory?
+		  (simple-format #t
+				 "gnunet-download -o \"~a.gnd\" -R ~a\n"
+				 result-filename uri))
+		 ((string-null? result-filename)
+		  (simple-format #t "gnunet-download ~a\n"
+				 uri))
+		 (else
+		  (simple-format #t "gnunet-download -o \"~a\" ~a\n"
+				 result-filename uri)))))))
+    (when (equal? '(#:search #:stopped) status)
+      (match (parse-c-progress-info %info)
+	((_ _ %handle)
+	 (set-next-task! (lambda (_)
+			   (close-filesharing-service! %handle))))))))
 
 (define (main args)
   (let ((config (load-configuration config-file)))

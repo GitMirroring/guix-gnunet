@@ -33,6 +33,7 @@
             unwrap-file-information
 
             open-filesharing-service
+            close-filesharing-service!
             start-search
             stop-search
             start-download
@@ -63,6 +64,9 @@
 (define default-max-parallel-requests (* 1024 10))
 
 
+(define-gnunet-fs %fs-stop
+  "GNUNET_FS_stop" : '(*) -> void)
+
 (define-gnunet-fs %file-information-create-from-file
   "GNUNET_FS_file_information_create_from_file" :
     (list '* '* '* '* '* int '*) -> '*)
@@ -242,27 +246,32 @@ callback."
 ;;+TODO: dynamically allocate the entire structure & client-name, so that we can
 ;;       call GNUNET_FS_stop on the returned handle.
 (define (%fs-start %config %client-name %progress-callback)
-  (make-c-struct struct-fs-handle
-		 (list %config
-		       %client-name
-		       %progress-callback
-		       %null-pointer	        ; progress-cb closure
-		       %null-pointer	        ; top_head
-		       %null-pointer	        ; top_tail
-		       %null-pointer	        ; running_head
-		       %null-pointer	        ; running_tail
-		       %null-pointer	        ; pending_head
-		       %null-pointer	        ; pending_tail
-		       %null-pointer	        ; probes_head
-		       %null-pointer	        ; probes_tail
-		       %null-pointer	        ; queue_job
-		       %null-pointer	        ; probe_ping_task
-		       (time-rel #:minutes 1)   ; avg_block_latency
-		       0		        ; active_downloads
-		       0		        ; active_blocks
-		       0		        ; flags
-		       default-max-parallel-downloads
-		       default-max-parallel-requests)))
+  (let* ((size           (sizeof struct-fs-handle))
+         (%handle        (%malloc size))
+         (bv             (pointer->bytevector %handle size))
+         (write-c-struct (@@ (system foreign) write-c-struct)))
+    (write-c-struct bv 0 struct-fs-handle
+                    (list %config
+                          %client-name
+                          %progress-callback
+                          %null-pointer          ; progress-cb closure
+                          %null-pointer          ; top_head
+                          %null-pointer          ; top_tail
+                          %null-pointer          ; running_head
+                          %null-pointer          ; running_tail
+                          %null-pointer          ; pending_head
+                          %null-pointer          ; pending_tail
+                          %null-pointer          ; probes_head
+                          %null-pointer          ; probes_tail
+                          %null-pointer          ; queue_job
+                          %null-pointer          ; probe_ping_task
+                          (time-rel #:minutes 1) ; avg_block_latency
+                          0                      ; active_downloads
+                          0                      ; active_blocks
+                          0                      ; flags
+                          default-max-parallel-downloads
+                          default-max-parallel-requests))
+    %handle))
 
 (define (open-filesharing-service config client-name progress-callback)
   "Set up and return a handle to the filesharing service. CONFIG must be a
@@ -277,6 +286,16 @@ filesharing service (a search is started, a download is completed, etc.)."
                   (progress-callback->pointer progress-callback))
        (throw 'invalid-result "open-filesharing-service" "%fs-start"
               %null-pointer)))
+
+(define (close-filesharing-service! handle)
+  "Close our connection to the filesharing service. OPEN-FILESHARING-SERVICE’s
+callback will not be called anymore after this function returns.
+
+WARNING: this function must *not* be called from OPEN-FILESHARING-SERVICE’s
+callback (it frees the handle which is still used after the callback returns).
+
+WARNING: the handle will be unusable after this function returns."
+  (%fs-stop handle))
 
 (define (start-search filesharing-handle uri)
   (or% (%search-start filesharing-handle
