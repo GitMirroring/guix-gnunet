@@ -42,7 +42,7 @@
 
 (define (first-task _)
   (set! *handle* (start-ego-lookup *config* "testremi" print-ego))
-  (set! *kill-task* (add-task! shutdown-task #:delay (* 5 1000 1000))))
+  (set! *kill-task* (add-task! shutdown-task #:delay (time-rel #:seconds 5))))
 
 (define (main args)
   (set! *config* (load-configuration "~/.gnunet/gnunet.conf"))

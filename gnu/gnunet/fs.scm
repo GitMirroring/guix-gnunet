@@ -241,9 +241,6 @@ callback."
 ;;
 ;;+TODO: dynamically allocate the entire structure & client-name, so that we can
 ;;       call GNUNET_FS_stop on the returned handle.
-;;
-;;+TODO: replace value for avg_block_latency with a call to a function
-;;       akin `(time-relative #:minutes 1)`
 (define (%fs-start %config %client-name %progress-callback)
   (make-c-struct struct-fs-handle
 		 (list %config
@@ -260,7 +257,7 @@ callback."
 		       %null-pointer	        ; probes_tail
 		       %null-pointer	        ; queue_job
 		       %null-pointer	        ; probe_ping_task
-		       (* 60 1000 1000)         ; avg_block_latency (1 minute)
+		       (time-rel #:minutes 1)   ; avg_block_latency
 		       0		        ; active_downloads
 		       0		        ; active_blocks
 		       0		        ; flags

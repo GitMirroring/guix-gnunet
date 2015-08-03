@@ -74,7 +74,7 @@ demanded ego or call IDENTITY-CONTINUATION."
        (set! *kill-task*
 	 (add-task! (lambda (_)
 		      (close-identity-service *identity-handle*))
-		    #:delay (* 5 1000 1000))))
+		    #:delay (time-rel #:seconds 5))))
       ((binary file-name)
        (set! *binary-name* binary)
        (set! *filename*    file-name)
@@ -111,7 +111,7 @@ scan on *FILENAME*."
     (set! *kill-task*   (add-task! (lambda (_)
 				     (display "Stopping directory scan (unexpected)\n")
 				     (stop-directory-scan *dir-scanner*))
-				   #:delay (* 5 1000 1000))))
+				   #:delay (time-rel #:seconds 5))))
    (else
     (simple-format #t "Error: no ego named ~a has been found!\n"
 		   *namespace-name*)
@@ -145,7 +145,7 @@ start the publication by calling DIRSCAN-CONTINUATION."
   (set! *kill-task* (add-task! (lambda (_)
 				 (display "Stopping publication (unexpected)\n")
 				 (stop-publish *publish-handle*))
-			       #:delay (* 5 1000 1000))))
+			       #:delay (time-rel #:seconds 5))))
 
 (define (progress-callback %info)
   "The third callback, called repeteadly by the publishing tasks once the

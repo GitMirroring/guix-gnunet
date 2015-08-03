@@ -19,6 +19,7 @@
 (define-module (gnunet-search)
   #:use-module (ice-9 match)
   #:use-module (system foreign)
+  #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet configuration)
   #:use-module (gnu gnunet scheduler)
   #:use-module (gnu gnunet identity)
@@ -57,7 +58,7 @@
     (start-ego-lookup *config* *ns-name* ego-callback))
   (set! *kill-task*
     (add-task! (lambda (_) (stop-ego-lookup! *lookup-op*))
-	       #:delay (* 5 1000 1000))))
+	       #:delay (time-rel #:seconds 5))))
 
 (define (ego-callback ego)
   (cancel-task! *kill-task*)
@@ -74,7 +75,7 @@
     (set! *search-handle* (start-search *fs-handle* *uri*))
     (set! *kill-task*     (add-task! (lambda (_)
 				       (stop-search *search-handle*))
-				     #:delay (* 5 1000 1000)))
+				     #:delay (time-rel #:seconds 5)))
     (simple-format #t "Searching ~a\n" (uri->string *uri*)))))
 
 (define (progress-callback %info)

@@ -19,6 +19,7 @@
 (define-module (gnunet-search)
   #:use-module (ice-9 match)
   #:use-module (system foreign)
+  #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet container metadata)
   #:use-module (gnu gnunet fs)
   #:use-module (gnu gnunet fs uri)
@@ -33,28 +34,26 @@
 (define (progress-cb %info)
   (when (equal? '(#:search #:result) (progress-info-status %info))
     (match (parse-c-progress-info %info)
-      (((context cctx pctx query duration anonymity
-		 (metadata uri result applicability-rank)) status handle)
-       (match (parse-c-struct result '(* * * *)) ; incomplete parse of result
-	 ((_ _ %uri %metadata)
-	  (let* ((uri  (uri->string (wrap-uri %uri)))
-		 (meta (wrap-metadata %metadata))
-		 (result-directory? (is-directory? meta))
-		 (result-filename (metadata-ref meta #:original-filename)))
-	    (cond ((and result-directory?
-			(string-null? result-filename))
-		   (simple-format
-		    #t "gnunet-download -o \"collection.gnd\" -R ~a\n" uri))
-		  (result-directory?
-		   (simple-format #t
-				  "gnunet-download -o \"~a.gnd\" -R ~a\n"
-				  result-filename uri))
-		  ((string-null? result-filename)
-		   (simple-format #t "gnunet-download ~a\n"
-				  uri))
-		  (else
-		   (simple-format #t "gnunet-download -o \"~a\" ~a\n"
-				  result-filename uri))))))))))
+      (((context _ _ query duration anonymity
+		 (%metadata %uri %result applicability-rank)) _ _)
+       (let* ((uri  (uri->string (wrap-uri %uri)))
+	      (meta (wrap-metadata %metadata))
+	      (result-directory? (is-directory? meta))
+	      (result-filename (metadata-ref meta #:original-filename)))
+	 (cond ((and result-directory?
+		     (string-null? result-filename))
+		(simple-format
+		 #t "gnunet-download -o \"collection.gnd\" -R ~a\n" uri))
+	       (result-directory?
+		(simple-format #t
+			       "gnunet-download -o \"~a.gnd\" -R ~a\n"
+			       result-filename uri))
+	       ((string-null? result-filename)
+		(simple-format #t "gnunet-download ~a\n"
+			       uri))
+	       (else
+		(simple-format #t "gnunet-download -o \"~a\" ~a\n"
+			       result-filename uri))))))))
 
 (define (main args)
   (let ((config (load-configuration config-file)))
@@ -65,5 +64,5 @@
 	     (search     (start-search fs-service uri)))
 	;; adds a timeout in 5 seconds
 	(add-task! (lambda (_) (stop-search search))
-		   #:delay (* 5 1000 1000))))
+		   #:delay (time-rel #:seconds 5))))
     (call-with-scheduler config first-task)))

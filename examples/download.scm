@@ -75,5 +75,5 @@
 	   ;; add a timeout in 5 seconds
 	   (simple-format *stderr* "scheduler add: timeout\n")
 	   (force-output *stderr*)
-	   (add-task! shutdown-task #:delay (* 5 1000 1000))))))
+	   (add-task! shutdown-task #:delay (time-rel #:seconds 5))))))
     (call-with-scheduler config first-task)))

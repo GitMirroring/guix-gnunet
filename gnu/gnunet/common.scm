@@ -29,6 +29,8 @@
 
             time-relative
             time-absolute
+            time-rel
+            
             ecdsa-public-key
             ecdsa-public-key?
             eddsa-public-key
@@ -59,6 +61,14 @@
 
 (define time-relative uint64)
 (define time-absolute uint64)
+
+(define* (time-rel #:key (hours 0) (minutes 0) (seconds 0) (milli 0) (micro 0))
+  (let* ((minutes* (+ (* hours    60)   minutes))
+         (seconds* (+ (* minutes* 60)   seconds))
+         (milli*   (+ (* seconds* 1000) milli))
+         (micro*   (+ (* milli*   1000) micro)))
+    micro*))
+
 (define ecdsa-public-key (generate (/ 256 8 4) uint32))
 (define eddsa-public-key ecdsa-public-key)
 (define eddsa-signature (list eddsa-public-key
