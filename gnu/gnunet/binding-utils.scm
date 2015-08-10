@@ -30,6 +30,8 @@
             rassoc
             rassoc-ref
 
+            destructuring-bind
+            
             string->pointer*
             pointer->string*
             make-c-struct*
@@ -93,3 +95,8 @@ if STRING is empty (\"\")."
                    (if (eq? %null-pointer x*)
                        (or% y ...)
                        x*)))))
+
+;;; Utilities
+
+(define-syntax-rule (destructuring-bind pattern value body body* ...)
+  (match value (pattern body body* ...)))

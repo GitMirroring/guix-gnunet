@@ -45,4 +45,19 @@
 (test-equal '("foo" "bar")
 	    (metadata-map (lambda (name . _) name) test-meta))
 
+;; copy
+(define test-meta-copy (metadata-copy test-meta))
+(test-equal "foo.scm" (metadata-ref test-meta-copy #:original-filename))
+
+;; equal?
+(test-assert (metadata-equal? test-meta test-meta-copy))
+
+;; clear!
+(metadata-clear! test-meta-copy)
+(test-equal #f (metadata-ref test-meta-copy #:original-filename))
+
+;; add-publication-date!
+(metadata-add-publication-date! test-meta-copy)
+(test-assert (metadata-ref test-meta-copy #:publication-date))
+
 (test-end)

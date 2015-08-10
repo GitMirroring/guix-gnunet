@@ -45,6 +45,8 @@
             define-gnunet-fs
             define-gnunet-id
 
+            setup-log
+
             %make-blob-pointer
             %malloc
             %free
@@ -67,7 +69,11 @@
          (seconds* (+ (* minutes* 60)   seconds))
          (milli*   (+ (* seconds* 1000) milli))
          (micro*   (+ (* milli*   1000) micro)))
-    micro*))
+    (when (negative? micro*)
+      (scm-error 'out-of-range "time-rel"
+                 "result (~a) is negative" (list micro*)
+                 (list hours minutes seconds milli micro)))
+    (inexact->exact micro*)))
 
 (define ecdsa-public-key (generate (/ 256 8 4) uint32))
 (define eddsa-public-key ecdsa-public-key)
@@ -102,6 +108,8 @@
 (define-foreign-definer define-gnunet-fs gnunet-fs-ffi)
 (define-foreign-definer define-gnunet-id gnunet-identity-ffi)
 
+(define-gnunet %log-setup "GNUNET_log_setup" : '(* * *) -> int)
+
 (define-gnunet %xfree   "GNUNET_xfree_"   : (list '* '* int)     -> void)
 (define-gnunet %xmalloc "GNUNET_xmalloc_" : (list size_t '* int) -> '*)
 
@@ -111,6 +119,27 @@
   "GNUNET_STRINGS_string_to_data" : (list '* size_t '* size_t) -> int)
 
 
+(define log-level-alist
+  (list (cons #:none        (string->pointer "NONE"))
+        (cons #:error       (string->pointer "ERROR"))
+        (cons #:warning     (string->pointer "WARNING"))
+        (cons #:info        (string->pointer "INFO"))
+        (cons #:debug       (string->pointer "DEBUG"))
+        (cons #:invalid     (string->pointer "INVALID"))
+        (cons #:bulk        (string->pointer "BULK"))
+        (cons #:unspecified (string->pointer "UNSPECIFIED"))))
+
+(define* (setup-log client-name log-level #:optional (log-file ""))
+  "Setup GNUnet’s logging. CLIENT-NAME is the name of the program you’re
+writing, LOG-LEVEL is a keyword from (#:none #:error #:warning #:info #:debug
+#:invalid #:bulk), LOG-FILE is either a filename or #f for `stderr'."
+  (define (log-level->pointer key)
+    (or (assq-ref log-level-alist key)
+        (assq-ref log-level-alist #:unspecified)))
+  (%log-setup (string->pointer client-name)
+              (log-level->pointer log-level)
+              (string->pointer* log-file)))
+
 (define (bool->int x) (if x gnunet-yes gnunet-no))
 (define (int->bool x)
   (cond ((= gnunet-yes x)          #t)

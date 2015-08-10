@@ -98,9 +98,12 @@ assigned by the user for this ego (or #f if the user just deleted this ego).
 
 Return a handle to the identity service that’s needed by every identity related
 function."
-  (%identity-connect (unwrap-configuration config)
-		     (identity-callback->pointer identity-callback)
-		     %null-pointer))
+  (or%
+   (%identity-connect (unwrap-configuration config)
+                      (identity-callback->pointer identity-callback)
+                      %null-pointer)
+   (throw 'invalid-result "open-identity-service" "%identity-connect"
+          %null-pointer)))
 
 (define (close-identity-service identity-handle)
   "Disconnect from the identity service."

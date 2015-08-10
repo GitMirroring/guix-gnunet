@@ -148,8 +148,10 @@
         (bytevector-length      (metadata-item-data item))))
 
 (define (metadata-set! metadata item)
-  (apply %metadata-insert (unwrap-metadata metadata)
-         (metadata-item->list item)))
+  (let ((res (apply %metadata-insert (unwrap-metadata metadata)
+                    (metadata-item->list item))))
+    (when (= res gnunet-system-error)
+      (throw 'entry-already-exist "metadata-set!" metadata item))))
   
 (define (metadata-ref metadata type)
   (pointer->string
