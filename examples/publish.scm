@@ -18,154 +18,181 @@
 
 (define-module (gnunet-publish)
   #:use-module (ice-9 match)
+  #:use-module (ice-9 getopt-long)
+  #:use-module (rnrs bytevectors)
   #:use-module (system foreign)
+  #:use-module (gnu gnunet binding-utils)
   #:use-module (gnu gnunet common)
-  #:use-module (gnu gnunet fs)
-  #:use-module (gnu gnunet fs uri)
-  #:use-module (gnu gnunet fs progress-info)
   #:use-module (gnu gnunet configuration)
   #:use-module (gnu gnunet scheduler)
   #:use-module (gnu gnunet identity)
-  #:export     (main))
+  #:use-module (gnu gnunet container metadata)
+  #:use-module (gnu gnunet fs)
+  #:use-module (gnu gnunet fs uri)
+  #:use-module (gnu gnunet fs progress-info)
+  #:export (main))
 
-(define *index?*      #t)
-(define *simulate?*   #f)
+;;; foreign utilities
+
+(define-gnunet %relative-time-to-string
+  "GNUNET_STRINGS_relative_time_to_string" : (list time-relative int) -> '*)
+
+(define* (time-relative->string t #:optional (round? #t))
+  (let ((s (%relative-time-to-string t (bool->int round?))))
+    (when (eq? %null-pointer s)
+      (throw 'invalid-result "time-relative->string" "%relative-time-to-string"
+	     s (list t (bool->int round?))))
+    (pointer->string s)))
+
+;;; parameters
+
+(define %options
+  '((simulate  (single-char #\s) (value #f))
+    (pseudonym (single-char #\P) (value #t))
+    (this-id   (single-char #\t) (value #t))
+    (update-id (single-char #\N) (value #t))))
+
+(define %block-options
+  (make-block-options (time-relative->absolute (time-rel #:days 365)) 0))
 
 (define *config-file* "~/.gnunet/gnunet.conf")
-(define *config*          #f)
+(define *simulate?* #f)
+(define *index?*    #t)
+(define *pseudonym* #f) ; a string
+(define *ego*       #f) ; an instance of <ego>
+(define *path*      #f)
+(define *id*        #f) ; file identifier
+(define *update-id* #f) ; update file identifier
+(define *args*      #f) ; ordinary arguments to the command line
 
-(define *binary-name*     #f)
-(define *filename*        #f)
+;;; handles
 
-;;+TODO: add kill tasks everywhere!
-;;+TODO: each continuation shalt check its indirect arguments.
-;; The kill task is the task that will end the program, either because it has
-;; reached a timeout or because it has come to a normal or abnormal ending.
-(define *kill-task*       #f)
+(define *config* #f)
+(define *identity* #f)
+(define *fs*     #f)
+(define *publish* #f)
 
-(define *namespace-name*  #f)
-(define *namespace-ego*   #f)
+;;; cleaning
 
-(define *file-identifier* #f)
+(define (do-stop-task _)
+  "We are finished with the publishing operation, clean up all FS state."
+  (when *identity*
+    (close-identity-service *identity*)
+    (set! *identity* #f))
+  (cond (*publish* 
+	 (stop-publish *publish*)
+	 (set! *publish* #f))
+	(*fs*
+	 (close-filesharing-service! *fs*)
+	 (set! *fs* #f))))
 
-(define *fs-handle*       #f)
-(define *identity-handle* #f)
-(define *publish-handle*  #f)
-(define *dir-scanner*     #f)
+;;; callbacks
 
-
-(define (main args)
-  "Entry point of the program."
-  (set! *config* (load-configuration *config-file*))
-  (call-with-scheduler *config* (first-task args)))
+(define (progress-cb info status)
+  "Called by FS client to give information about the progress of an operation."
+  (match status
+    ((#:publish #:start) *unspecified*)
+    ((#:publish (or #:progress #:progress-directory))
+     (simple-format #t "Publishing `~a' at ~a/~a (~a remaining)\n"
+		    (pinfo-publish-filename info)
+		    (pinfo-publish-completed info)
+		    (pinfo-publish-size info)
+		    (time-relative->string (pinfo-publish-eta info))))
+    ((#:publish #:error)
+     (simple-format #t "Error publishing: ~a\n" (pinfo-publish-message info))
+     (schedule-shutdown!))
+    ((#:publish #:completed)
+     (simple-format #t "Publishing `~a' done.\nURI is `~a'.\n"
+		    (pinfo-publish-filename info)
+		    (uri->string (pinfo-publish-chk-uri info)))
+     (when (pinfo-publish-sks-uri info)
+       (simple-format #t "Namespace URI is `~a'.\n"
+		      (uri->string (pinfo-publish-sks-uri info))))
+     (schedule-shutdown!))
+    ((#:publish #:stopped)
+     (add-task! do-stop-task))))
 
-(define (first-task args)
-  "The initial task: parse the command line and either find the
-demanded ego or call IDENTITY-CONTINUATION."
-  (lambda (_)
-    (match args
-      ((binary filename namespace identifier)
-       (set! *binary-name*     binary)
-       (set! *filename*        filename)
-       (set! *namespace-name*  namespace)
-       (set! *file-identifier* identifier)
-       (set! *identity-handle*
-	 (open-identity-service *config* identity-callback))
-       (set! *kill-task*
-	 (add-task! (lambda (_)
-		      (close-identity-service *identity-handle*))
-		    #:delay (time-rel #:seconds 5))))
-      ((binary file-name)
-       (set! *binary-name* binary)
-       (set! *filename*    file-name)
-       (identity-continuation))
-      ((binary . _)
-       (simple-format #t "Usage: ~a filename [namespace identifier]\n"
-		      binary)
-       (schedule-shutdown!)))))
+(define (meta-printer name type format mime-type data)
+  "Print metadata entries (except binary metadata and the filename).
 
-(define (identity-callback ego name)
-  "The first callback, called repeatedly by the identity service. Set
-NAMESPACE-EGO to the right ego, then continue with
-IDENTITY-CONTINUATION."
-  (cond ((and ego name (string= *namespace-name* name))
-	 (set! *namespace-ego* ego))
-	((and (not ego) (not name)) ; last call
-	 (cancel-task! *kill-task*)
-	 (identity-continuation))))
+NAME:      name of the plugin that generated the meta data;
+TYPE:      type of the meta data;
+FORMAT:    format of data;
+MIME-TYPE: mime type of data;
+DATA:      bytevector containing the value of the metadata."
+  (define (textual? fmt) (or (eq? #:utf8 fmt)
+			     (eq? #:c-string fmt)))
+  (when (and (textual? format)
+	     (not (eq? #:original-filename type)))
+    (simple-format #t "\t~a - ~a\n" type (utf8->string data))))
 
 (define (identity-continuation)
-  "The second task: open the filesharing service and start a directory
-scan on *FILENAME*."
-  (cond
-   ((or (and *namespace-name* *namespace-ego*)
-	(and (not *namespace-name*) (not *namespace-ego*)))
-    (set! *fs-handle*   (open-filesharing-service *config* *binary-name*
-						  progress-callback))
-    (set! *dir-scanner* (start-directory-scan *filename* dirscan-callback))
-    (set! *kill-task*   (add-task! (lambda (_)
-				     (display "Stopping directory scan (unexpected)\n")
-				     (stop-directory-scan *dir-scanner*)
-				     (close-filesharing-service! *fs-handle*))
-				   #:delay (time-rel #:seconds 5))))
-   (else
-    (simple-format #t "Error: no ego named ~a has been found!\n"
-		   *namespace-name*)
-    ;; there’s an error, we must execute the killing task right now
-    (schedule-shutdown!))))
+  "Continuation proceeding with initialization after identity
+subsystem has been initialized."
+  (cond ((and *pseudonym* (not *ego*))
+	 (simple-format (current-error-port)
+			"Selected pseudonym `~a' unknown.\n" *pseudonym*)
+	 (schedule-shutdown!))
+	(else
+	 (let ((info (make-file-information *fs* *path* %block-options
+					    #:index? *index?*)))
+	   (cond ((not info)
+		  (simple-format (current-error-port)
+				 "Failed to access `~a'.\n" *path*)
+		  (schedule-shutdown!))
+		 (else
+		  (catch 'invalid-result
+		    (lambda ()
+		      (set! *publish*
+			(start-publish *fs* info #:namespace *ego*
+				       #:identifier *id*
+				       #:update-identifier *update-id*
+				       #:simulate? *simulate?*)))
+		    (lambda ()
+		      (display "Could not start publishing.\n"
+			       (current-error-port))
+		      (schedule-shutdown!)))))))))
 
-(define (dirscan-callback filename directory? reason)
-  "The second callback, called repeatedly by the directory scanning
-tasks: wait until the scan is finished, interpret its results and
-start the publication by calling DIRSCAN-CONTINUATION."
-  (case reason
-    ((#:finished)
-     (cancel-task! *kill-task*)
-     (let* ((%share-tree (directory-scanner-result *fs-handle* *dir-scanner*))
-	    (file-info   (share-tree->file-information *fs-handle* %share-tree
-						       *index?*)))
-       (dirscan-continuation file-info)))
-    ((#:internal-error)
-     (display "dirscan-callback: internal error.\n")
-     (schedule-shutdown!))))
+(define (identity-cb ego name)
+  "Function called by identity service with known pseudonyms."
+  (cond ((not ego)  (identity-continuation))
+	((and name (string=? *pseudonym* name))
+	 (set! *ego* ego))))
 
-(define (dirscan-continuation file-info)
-  "Start the publication of FILE-INFO."
-  (set! *publish-handle*
-    (start-publish *fs-handle* file-info
-		   #:namespace *namespace-ego*
-		   #:identifier *file-identifier*
-		   #:simulate? *simulate?*))
-  (set! *kill-task* (add-task! (lambda (_)
-				 (display "Stopping publication (unexpected)\n")
-				 (stop-publish *publish-handle*))
-			       #:delay (time-rel #:seconds 5))))
+(define (first-task _)
+  "Main function that will be run by the scheduler."
+  (let ((err (current-error-port)))
+    (cond
+     ((or (not *args*) (null? *args*) (> (length *args*) 1))
+      (display "Usage: examples/gnunet-publish.scm [options] filename\n" err))
+     ((and *pseudonym* (not *id*))
+      (display "Option `-t' is required when using option `-P'.\n" err)) 
+     ((and (not *pseudonym*) *id*)
+      (display "Option `-t' makes no sense without option `-P'.\n" err))
+     ((and (not *id*) *update-id*)
+      (display "Option `-N' makes no sense without option `-P'.\n" err))
+     (else
+      (set! *path* (car *args*))
+      (set! *fs* (open-filesharing-service *config* "gnunet-publish"
+					   progress-cb))
+      (add-task! do-stop-task #:delay (time-rel #:seconds 5))
+      (if *pseudonym*
+	  (catch 'invalid-result
+	    (lambda ()
+	      (set! *identity* (open-identity-service *config* identity-cb)))
+	    (lambda ()
+	      (display "Could not connect to the identity service.\n"
+		       (current-error-port))))
+	  (identity-continuation))))))
 
-(define (progress-callback %info)
-  "The third callback, called repeteadly by the publishing tasks once the
-publication is engaged: when the publication starts, print a little something,
-and when it’s complete print the published file’s URI and stop the publication."
-  (let ((status (progress-info-status %info)))
-    (case (cadr status) ; status is of the form (#:publish <something>)
-      ((#:start)
-       (match (parse-c-progress-info %info)
-	 (((%context %file-info cctx pctx %filename . _) _ _)
-	  (simple-format #t "Publishing `~a'.\n" (pointer->string %filename)))))
-      ((#:completed)
-       (cancel-task! *kill-task*)
-       (match (parse-c-progress-info %info)
-	 (((%context %file-info cctx pctx %filename _ _ _ _ _ (%chk-uri)) _ _)
-	  (simple-format #t "Published `~a'.\n~a\n" (pointer->string %filename)
-			 (uri->string (wrap-uri %chk-uri)))))
-       ;; We must avoid calling `stop-publish` inside the progress-callback, as
-       ;; it frees the publish-handle that might still be used just after this
-       ;; call to progress-callback ends. Therefore, we continue with a new kill
-       ;; task.
-       (set! *kill-task*
-	 (set-next-task! (lambda (_)
-			   (display "Stopping publication\n")
-			   (stop-publish *publish-handle*)))))
-      ((#:stopped)
-       (display "Publication stopped\n")
-       (set-next-task! (lambda (_)
-			 (close-filesharing-service! *fs-handle*)))))))
+(define (main args)
+  "The main function to publish content to GNUnet."
+  (setup-log "publish.scm" #:debug)
+  (set! *config* (load-configuration "~/.gnunet/gnunet.conf"))
+  (let* ((options (getopt-long args %options)))
+    (set! *simulate?* (option-ref options 'simulate  #f))
+    (set! *pseudonym* (option-ref options 'pseudonym #f))
+    (set! *id*        (option-ref options 'this-id   #f))
+    (set! *update-id* (option-ref options 'update-id #f))
+    (set! *args*      (option-ref options '()        #f)))
+  (call-with-scheduler *config* first-task))

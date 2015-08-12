@@ -38,7 +38,7 @@
 	   (simple-format #t "~a - ~a\n" name (ecdsa-public-key->string key))))
 	((not ego)
 	 (cancel-task! *kill-task*)
-	 (set-next-task! shutdown-task))))
+	 (add-task! shutdown-task))))
 
 (define (first-task _)
   (set! *handle* (open-identity-service *config* print-ego))

@@ -56,20 +56,14 @@ the download."
 			(stop-download *dl-handle*))
 		      #:delay (time-rel #:seconds 5))))))))
 
-(define (progress-cb %info)
-  (let ((status (progress-info-status %info)))
+(define (progress-cb info status)
+  (let ((filename (pinfo-download-filename info)))
     (cond ((equal? status '(#:download #:start))
-	   (match (parse-c-progress-info %info)
-	     (((%context cctx pctx sctx %uri %filename . _) . _)
-	      (simple-format #t "Starting download `~a'.\n"
-			     (pointer->string %filename)))))
+	   (simple-format #t "Starting download `~a'.\n" filename))
 	  ((equal? status '(#:download #:completed))
-	   (match (parse-c-progress-info %info)
-	     (((%context cctx pctx sctx %uri %filename . _) . _)
-	      (simple-format #t "Downloaded `~a'.\n"
-			     (pointer->string %filename))))
+	   (simple-format #t "Downloaded `~a'.\n" filename)
 	   ;; the download is complete, we want to execute the kill-task now
 	   (schedule-shutdown!))
 	  ((equal? status '(#:download #:stopped))
-	   (set-next-task! (lambda (_)
-			     (close-filesharing-service! *fs-handle*)))))))
+	   (add-task! (lambda (_)
+			(close-filesharing-service! *fs-handle*)))))))

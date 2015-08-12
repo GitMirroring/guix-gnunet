@@ -26,7 +26,57 @@
   #:use-module (gnu gnunet container metadata)
   #:use-module (gnu gnunet fs uri)
   #:export (progress-info-status
-            parse-c-progress-info))
+            parse-c-progress-info
+
+            <pinfo-publish>
+            pinfo-publish?
+            wrap-pinfo-publish
+            unwrap-pinfo-publish
+            pinfo-publish-status
+            pinfo-publish-filename
+            pinfo-publish-size
+            pinfo-publish-eta
+            pinfo-publish-duration
+            pinfo-publish-completed
+            pinfo-publish-anonymity
+            pinfo-publish-chk-uri
+            pinfo-publish-sks-uri
+            pinfo-publish-message
+
+            <pinfo-download>
+            pinfo-download?
+            wrap-pinfo-download
+            unwrap-pinfo-download
+            pinfo-download-status
+            pinfo-download-uri
+            pinfo-download-filename
+            pinfo-download-size
+            pinfo-download-eta
+            pinfo-download-duration
+            pinfo-download-completed
+            pinfo-download-anonymity
+            pinfo-download-active?
+            pinfo-download-message
+
+            <pinfo-search>
+            pinfo-search?
+            wrap-pinfo-search
+            unwrap-pinfo-search
+            pinfo-search-status
+            pinfo-search-query
+            pinfo-search-duration
+            pinfo-search-anonymity
+            pinfo-search-metadata
+            pinfo-search-uri
+            pinfo-search-result
+            pinfo-search-message
+
+            <pinfo-unindex>
+            pinfo-unindex?
+            wrap-pinfo-unindex
+            unwrap-pinfo-unindex
+            pinfo-unindex-status))
+
 
 
 (define %progress-info-type
@@ -55,9 +105,11 @@
 		 time-relative)       ;    GNUNET_TIME_Relative eta;
 	   (list #:resume             ;   struct {…} resume
 		 '*                   ;    char *message;
-		 '*)                  ;    GNUNET_FS_URI *chk_uri;
+		 '*                   ;    GNUNET_FS_URI *chk_uri;
+                 '*)                  ;    GNUNET_FS_URI *sks_uri;
 	   (list #:completed          ;   struct {…} completed
-		 '*)                  ;    GNUNET_FS_URI *chk_uri;
+		 '*                   ;    GNUNET_FS_URI *chk_uri;
+                 '*)                  ;    GNUNET_FS_URI *sks_uri;
 	   (list #:error              ;   struct {…} error
 		 '*)))                ;    char *message;
     (list #:download                  ;  struct {…} download
@@ -156,6 +208,7 @@
    unsigned-int                       ; enum GNUNET_FS_Status status;
    '*))                               ; GNUNET_FS_Handle *fsh;
 
+
 (define progress-info-status-alist
   `((0  #:publish  #:start)
     (1  #:publish  #:resume)
@@ -211,6 +264,59 @@
         uint32 uint32 uint32 uint32 uint32))
 
 
+(define-record-type <pinfo-publish>
+  (wrap-pinfo-publish pointer status filename size eta duration completed
+                      anonymity chk-uri sks-uri message)
+  pinfo-publish?
+  (pointer   unwrap-pinfo-publish)
+  (status    pinfo-publish-status)
+  (filename  pinfo-publish-filename)
+  (size      pinfo-publish-size)
+  (eta       pinfo-publish-eta)
+  (duration  pinfo-publish-duration)
+  (completed pinfo-publish-completed)
+  (anonymity pinfo-publish-anonymity)
+  (chk-uri   pinfo-publish-chk-uri)
+  (sks-uri   pinfo-publish-sks-uri)
+  (message   pinfo-publish-message))
+
+(define-record-type <pinfo-download>
+  (wrap-pinfo-download pointer status uri filename size eta duration completed
+                       anonymity active? message)
+  pinfo-download?
+  (pointer    unwrap-pinfo-download)
+  (status     pinfo-download-status)
+  (uri        pinfo-download-uri)
+  (filename   pinfo-download-filename)
+  (size       pinfo-download-size)
+  (eta        pinfo-download-eta)
+  (duration   pinfo-download-duration)
+  (completed  pinfo-download-completed)
+  (anonymity  pinfo-download-anonymity)
+  (active?    pinfo-download-active?)
+  (message    pinfo-download-message))
+
+(define-record-type <pinfo-search>
+  (wrap-pinfo-search pointer status query duration anonymity metadata
+                     uri result message)
+  pinfo-search?
+  (pointer   unwrap-pinfo-search)
+  (status    pinfo-search-status)
+  (query     pinfo-search-query)
+  (duration  pinfo-search-duration)
+  (anonymity pinfo-search-anonymity)
+  (metadata  pinfo-search-metadata)
+  (uri       pinfo-search-uri)
+  (result    pinfo-search-result)
+  (message   pinfo-search-message))
+
+(define-record-type <pinfo-unindex>
+  (wrap-pinfo-unindex pointer status)
+  pinfo-unindex?
+  (pointer unwrap-pinfo-unindex)
+  (status  pinfo-unindex-status))
+
+
 (define (integer->progress-info-status n)
   (or (assq-ref progress-info-status-alist n)
       (throw 'invalid-arg "integer->progress-info-status" n)))
@@ -240,10 +346,67 @@ two keywords. If status is unknown, raises an error."
         (list (car status) #f)
         status)))
 
-(define (parse-c-progress-info pointer)
-  (apply parse-c-struct* pointer %progress-info-type
-         (progress-info-status pointer #t)))
+;;; incomplete mappings of ProgressInfo structures, to be completed on demand.
 
+(define (make-pinfo-publish status pointer vals)
+  (destructuring-bind ((_ _ _ _ %filename size eta duration
+                        completed anonymity specs) _ _)
+      vals
+    (apply wrap-pinfo-publish pointer status
+           (pointer->string* %filename)
+           size eta duration completed anonymity
+           (case (cadr status)
+             ((#:completed)
+              (destructuring-bind (%chk-uri %sks-uri) specs
+                (list (wrap-uri %chk-uri)
+                      (wrap-uri %sks-uri)
+                      #f)))
+             ((#:error)
+              (list #f #f (pointer->string* (car specs))))
+             (else '(#f #f #f))))))
+
+(define (make-pinfo-download status pointer vals)
+  (destructuring-bind ((_ _ _ _ %uri %filename size eta duration
+                        completed anonymity %active? specs) _ _)
+      vals
+    (apply wrap-pinfo-download pointer status
+           (wrap-uri %uri)
+           (pointer->string %filename)
+           size eta duration completed anonymity
+           (int->bool %active?)
+           (if (eq? #:error (cadr status))
+               (list (pointer->string* (car specs)))
+               '(#f)))))
+
+(define (make-pinfo-search status pointer vals)
+  (destructuring-bind ((_ _ _ %query duration anonymity specs) _ _)
+      vals
+    (apply wrap-pinfo-search pointer status
+           %query duration anonymity
+           (case (cadr status)
+             ((#:result #:resume-result)
+              (destructuring-bind (%meta %uri %result . rest) specs
+                (list (wrap-metadata %meta) (wrap-uri %uri) %result #f)))
+             ((#:update #:result-suspend #:result-stopped)
+              (destructuring-bind (_ %meta %uri . rest) specs
+                (list (wrap-metadata %meta) (wrap-uri %uri) #f #f)))
+             ((#:resume #:error)
+              (list #f #f #f (pointer->string* (car specs))))
+             (else '(#f #f #f #f))))))
+
+;;+TODO: write this mapping
+(define (make-pinfo-unindex status pointer vals)
+  (wrap-pinfo-unindex pointer status))
+
+(define (parse-c-progress-info pointer)
+  (let* ((status (progress-info-status pointer #t))
+         (vals   (apply parse-c-struct* pointer %progress-info-type status))
+         (maker  (case (car status)
+                   ((#:publish)  make-pinfo-publish)
+                   ((#:download) make-pinfo-download)
+                   ((#:search)   make-pinfo-search)
+                   ((#:unindex)  make-pinfo-unindex))))
+    (maker status pointer vals)))
 
 ;;; incomplete mapping of GNUNET_FS_SearchResult
 ;;;+TODO: complete mapping of GNUNET_FS_SearchResult

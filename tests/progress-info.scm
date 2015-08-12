@@ -20,8 +20,10 @@
   #:use-module (srfi srfi-64)
   #:use-module (rnrs bytevectors)
   #:use-module (system foreign)
+  #:use-module (system foreign unions)
   #:use-module (gnu gnunet common)
   #:use-module (gnu gnunet container metadata)
+  #:use-module (gnu gnunet fs uri)
   #:use-module (gnu gnunet fs progress-info))
 
 
@@ -32,7 +34,29 @@
 (pi-import integer->progress-info-status
            progress-info-status->integer
            bytevector-u8-fold
-           u8-bitmap->list)
+           u8-bitmap->list
+           %progress-info-type)
+
+(define *test-uri*
+  (parse-uri "gnunet://fs/chk/AH11VENCEPEH119B1TQQ06CT170TA400J653E9G2D7JPV57HRN528KK71270D81PAV23GBNNPS6KKQM48C1H7FG41JT1ETPK551MRH8.74DJF0M1T999MC6K65NV1MC0RG11S81127JS9SV1M79QE2S6GMSQE0K87110D95J9HV0VDCGFG11BK97C2E5BD2T5F6TQTAFF6KP3F0.50"))
+
+(define *test-pinfo-ptr*
+  (make-c-struct* %progress-info-type
+                  (list (list %null-pointer                ; context
+                              %null-pointer                ; cctx
+                              %null-pointer                ; pctx
+                              %null-pointer                ; sctx
+                              (unwrap-uri *test-uri*)      ; download uri
+                              (string->pointer "trek.txt") ; filename
+                              50                           ; size
+                              (time-rel #:milli 2)         ; eta
+                              (time-rel #:seconds 1.3)     ; duration
+                              50                           ; completed
+                              0                            ; anonymity
+                              0)                           ; is_active
+                        12               ; GNUNET_FS_STATUS_DOWNLOAD_COMPLETED
+                        %null-pointer)   ; filesharing handle
+                  #:download #f))
 
 (test-begin "test-fs-progress-info")
 
@@ -44,6 +68,13 @@
 (test-equal 8 (progress-info-status->integer '(#:download #:resume)))
 (test-error 'invalid-arg (progress-info-status->integer
                           '(#:beam-me-up #:scotty)))
+
+;; parse-c-progress-info
+(define *test-pinfo*   (parse-c-progress-info *test-pinfo-ptr*))
+
+(test-equal "trek.txt" (pinfo-download-filename *test-pinfo*))
+(test-equal 50 (pinfo-download-size *test-pinfo*))
+(test-equal #f         (pinfo-download-active?  *test-pinfo*))
 
 
 ;; bytevector-u8-fold

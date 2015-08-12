@@ -15,7 +15,6 @@
 ;;;; You should have received a copy of the GNU General Public License
 ;;;; along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
-;;+TODO: export <file-information>
 (define-module (gnu gnunet fs)
   #:use-module (ice-9 match)
   #:use-module (srfi srfi-9)
@@ -31,7 +30,10 @@
   #:export (<file-information>
             wrap-file-information
             unwrap-file-information
+            file-information-filename
+            file-information-directory?
 
+            make-block-options
             open-filesharing-service
             close-filesharing-service!
             start-search
@@ -41,10 +43,14 @@
             start-publish
             stop-publish
             is-directory?
-            start-directory-scan
-            stop-directory-scan
-            directory-scanner-result
-            share-tree->file-information))
+            ;; to publish a single file
+            make-file-information))
+            ;; to publish a directory
+            ;; buggy/unfinished
+;            start-directory-scan
+;            stop-directory-scan
+;            directory-scanner-result
+;            share-tree->file-information))
 
 
 (define struct-fs-handle
@@ -117,28 +123,54 @@
 (define-gnunet-fs %test-for-directory
   "GNUNET_FS_meta_data_test_for_directory" : (list '*) -> int)
 
+(define* (make-block-options expiration-time anonymity-level
+                             #:key (content-priority 365)
+                                   (replication-level  1))
+  "For the filesharing service at the lower level, everything on the network is
+exchanged as blocks. Block options allow you to specify how to publish such
+blocks."
+  (make-c-struct (list time-absolute uint32 uint32 uint32)
+                 (list expiration-time anonymity-level
+                       content-priority replication-level)))
+
 (define-record-type <file-information>
   (wrap-file-information pointer)
   file-information?
   (pointer unwrap-file-information))
 
-(define* (make-file-information filesharing-handle filename
-                                #:key keywords metadata (index? #t))
+(define* (make-file-information filesharing-handle filename block-options
+                                #:key (keywords '()) metadata (index? #t))
+  "Builds a <file-information> object from FILENAME to be published under
+BLOCK-OPTIONS.
+
+KEYWORDS is a list of additional keywords (as strings) under which the file will
+be published, METADATA is some initial metadata, and INDEX? specifies if the
+file should be indexed or not (#t by default)."
   (when (string-null? filename)
     (throw 'invalid-arg "make-file-information" filename))
+  (when (or (null? block-options) (not (pointer? block-options)))
+    (throw 'invalid-arg "make-file-information" block-options))
   (let ((%filename     (string->pointer* filename))
         (%keywords-str (string->pointer* (keyword-list->string keywords)))
         (%metadata     (if metadata (unwrap-metadata metadata) %null-pointer))
         (%index?       (if index? gnunet-yes gnunet-no)))
-    (wrap-file-information (%file-information-create-from-file
-                             filesharing-handle %null-pointer %filename
-                             %keywords-str %metadata %index? %null-pointer))))
+    (let ((%info (%file-information-create-from-file
+                  filesharing-handle %null-pointer %filename
+                  %keywords-str %metadata %index? block-options)))
+      (if (eq? %null-pointer %info)
+          #f
+          (wrap-file-information %info)))))
 
 (define (file-information-filename file-info)
-  (%file-information-get-filename (unwrap-file-information file-info)))
+  (let ((%s (%file-information-get-filename
+             (unwrap-file-information file-info))))
+    (if (eq? %null-pointer %s)
+        #f
+        (pointer->string %s))))
 
 (define (file-information-directory? file-info)
-  (%file-information-is-directory (unwrap-file-information file-info)))
+  (int->bool (%file-information-is-directory
+              (unwrap-file-information file-info))))
 
 (define (file-information-destroy %file-info)
   "Free a file-information structure.
@@ -157,14 +189,8 @@ associated memory is freed)."
     (%share-tree-trim! res)
     res))
 
-;; block options
-;; 
-;; this value must remain accessible for the C functions as long as
-;; the file-information that refers it are alive.
-(define *block-options*
-  (make-c-struct (list uint64 uint32 uint32 uint32) '(0 0 365 1)))
-
-(define (share-tree->file-information filesharing-handle share-tree index?)
+(define (share-tree->file-information filesharing-handle share-tree index?
+                                      block-options)
   "Transform a pointer to a “share-tree” to an instance of <file-information>.
 
 WARNING: the share-tree is unusable after a call to
@@ -177,7 +203,7 @@ SHARE-TREE->FILE-INFORMATION (the associated memory is freed)."
               %directory-scan-get-result (list (pointer->string* %filename))))
      (let ((%fi (%file-information-create-from-file
                  filesharing-handle %null-pointer %filename %ksk-uri %metadata
-                 (bool->int index?) *block-options*)))
+                 (bool->int index?) block-options)))
        (when (eq? %null-pointer %fi)
          (throw 'invalid-result "share-tree->file-information"
                 "%file-information-create-from-file"
@@ -207,7 +233,9 @@ SHARE-TREE->FILE-INFORMATION (the associated memory is freed)."
 (define* (start-directory-scan filename progress-cb
                                #:key disable-extractor?)
   "Start a directory scan on FILENAME, extracting metadata (unless
-DISABLE-EXTRACTOR? is #t) and calling PROGRESS-CB each time there’s an update.
+DISABLE-EXTRACTOR? is #t) and calling PROGRESS-CB each time there’s an
+update. The scanning is done asynchronously in a separate process (an instance
+of `gnunet-helper-fs-publish`).
 
 PROGRESS-CB must be a procedure of three arguments:
  – the filename of the file currently being scanned;
@@ -229,14 +257,14 @@ PROGRESS-CB must be a procedure of three arguments:
   "Abort a scan.
 
 WARNING: must NEVER be called inside the “progress callback” of the scanner;
-instead, use ADD-TASK! or SET-NEXT-TASK! to schedule its call outside the
-callback."
+instead, use ADD-TASK! to schedule its call outside the callback."
   (%directory-scan-abort scanner))
 
 
 (define (progress-callback->pointer thunk)
-  (procedure->pointer '* (lambda (cls info)
-                           (thunk info)
+  (procedure->pointer '* (lambda (_ %info)
+                           (thunk (parse-c-progress-info %info)
+                                  (progress-info-status %info))
                            %null-pointer)
                       (list '* '*)))
 
@@ -341,14 +369,13 @@ identify the publication in place of the extracted keywords)."
     (or% (%publish-start filesharing-handle (unwrap-file-information
                                              file-information) %priv %identifier
                                              %update-id %simulate?)
-         (throw 'invalid-arg "start-publish" "%publish-start" %null-pointer))))
+         (throw 'invalid-result "start-publish" "%publish-start" %null-pointer))))
 
 (define (stop-publish publish-handle)
   "Stops a publication.
 
 WARNING: must NEVER be called inside the “progress callback” of the Filesharing
-system; instead, use ADD-TASK! or SET-NEXT-TASK! to schedule its call outside
-the callback."
+system; instead, use ADD-TASK! to schedule its call outside the callback."
   (%publish-stop publish-handle))
 
 ;;+TODO: should be (is-directory? search-result) or

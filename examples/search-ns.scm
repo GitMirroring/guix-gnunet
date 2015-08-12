@@ -78,30 +78,26 @@
 				     #:delay (time-rel #:seconds 5)))
     (simple-format #t "Searching ~a\n" (uri->string *uri*)))))
 
-(define (progress-callback %info)
-  (let ((status (progress-info-status %info)))
-    (when (equal? '(#:search #:result) status)
-      (match (parse-c-progress-info %info)
-	(((context cctx pctx %query duration anonymity
-		   (%metadata %uri %result applicability-rank)) _ _)
-	 (let* ((result-uri        (uri->string (wrap-uri %uri)))
-		(metadata          (wrap-metadata %metadata))
-		(result-directory? (is-directory? metadata))
-		(result-filename   (metadata-ref metadata #:original-filename)))
-	   (cond ((and result-directory?
-		       (string-null? result-filename))
-		  (simple-format
-		   #t "gnunet-download -o \"collection.gnd\" -R ~a\n"
-		   result-uri))
-		 (result-directory?
-		  (simple-format #t
-				 "gnunet-download -o \"~a.gnd\" -R ~a\n"
-				 result-filename result-uri))
-		 ((string-null? result-filename)
-		  (simple-format #t "gnunet-download ~a\n" result-uri))
-		 (else
-		  (simple-format #t "gnunet-download -o \"~a\" ~a\n"
-				 result-filename result-uri)))))))
-    (when (equal? '(#:search #:stopped) status)
-      (set-next-task!
-       (lambda (_) (close-filesharing-service! *fs-handle*))))))
+(define (progress-callback info status)
+  (when (equal? '(#:search #:result) status)
+    (let* ((result-uri        (uri->string (pinfo-search-uri info)))
+	   (metadata          (pinfo-search-metadata info))
+	   (result-directory? (is-directory? metadata))
+	   (result-filename   (metadata-ref metadata #:original-filename)))
+      (cond ((and result-directory?
+		  (string-null? result-filename))
+	     (simple-format
+	      #t "gnunet-download -o \"collection.gnd\" -R ~a\n"
+	      result-uri))
+	    (result-directory?
+	     (simple-format #t
+			    "gnunet-download -o \"~a.gnd\" -R ~a\n"
+			    result-filename result-uri))
+	    ((string-null? result-filename)
+	     (simple-format #t "gnunet-download ~a\n" result-uri))
+	    (else
+	     (simple-format #t "gnunet-download -o \"~a\" ~a\n"
+			    result-filename result-uri)))))
+  (when (equal? '(#:search #:stopped) status)
+    (add-task!
+     (lambda (_) (close-filesharing-service! *fs-handle*)))))

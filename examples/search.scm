@@ -28,47 +28,47 @@
   #:use-module (gnu gnunet scheduler)
   #:export     (main))
 
-(define config-file "~/.gnunet/gnunet.conf")
+(define *config-file* "~/.gnunet/gnunet.conf")
+(define *config* (load-configuration *config-file*))
+
+(define *fs-handle*     #f)
+(define *search-handle* #f)
+(define *search-uri*    #f)
 
 
-(define (progress-cb %info)
-  (let ((status (progress-info-status %info)))
-    (when (equal? '(#:search #:result) status)
-      (match (parse-c-progress-info %info)
-	(((context _ _ query duration anonymity
-		   (%metadata %uri %result applicability-rank)) _ _)
-	 (let* ((uri  (uri->string (wrap-uri %uri)))
-		(meta (wrap-metadata %metadata))
-		(result-directory? (is-directory? meta))
-		(result-filename (metadata-ref meta #:original-filename)))
-	   (cond ((and result-directory?
-		       (string-null? result-filename))
-		  (simple-format
-		   #t "gnunet-download -o \"collection.gnd\" -R ~a\n" uri))
-		 (result-directory?
-		  (simple-format #t
-				 "gnunet-download -o \"~a.gnd\" -R ~a\n"
-				 result-filename uri))
-		 ((string-null? result-filename)
-		  (simple-format #t "gnunet-download ~a\n"
-				 uri))
-		 (else
-		  (simple-format #t "gnunet-download -o \"~a\" ~a\n"
-				 result-filename uri)))))))
-    (when (equal? '(#:search #:stopped) status)
-      (match (parse-c-progress-info %info)
-	((_ _ %handle)
-	 (set-next-task! (lambda (_)
-			   (close-filesharing-service! %handle))))))))
-
 (define (main args)
-  (let ((config (load-configuration config-file)))
-    (define (first-task _)
-      (let* ((fs-service (open-filesharing-service config (car args)
-						   progress-cb))
-	     (uri        (apply make-ksk-uri (cdr args)))
-	     (search     (start-search fs-service uri)))
-	;; adds a timeout in 5 seconds
-	(add-task! (lambda (_) (stop-search search))
-		   #:delay (time-rel #:seconds 5))))
-    (call-with-scheduler config first-task)))
+  (call-with-scheduler *config* (first-task args)))
+
+(define (first-task args)
+  (lambda (_)
+    (set! *fs-handle*     (open-filesharing-service *config* (car args)
+						    progress-cb))
+    (set! *search-uri*    (apply make-ksk-uri (cdr args)))
+    (set! *search-handle* (start-search *fs-handle* *search-uri*))
+    ;; add a timeout in 5 seconds
+    (add-task! (lambda (_) (stop-search *search-handle*))
+	       #:delay (time-rel #:seconds 5))))
+
+(define (progress-cb info status)
+  (when (equal? '(#:search #:result) status)
+    (let* ((meta              (pinfo-search-metadata info))
+	   (uri               (uri->string (pinfo-search-uri info)))
+	   (result-directory? (is-directory? meta))
+	   (result-filename   (metadata-ref meta #:original-filename)))
+      (cond ((and result-directory?
+		  (string-null? result-filename))
+	     (simple-format
+	      #t "gnunet-download -o \"collection.gnd\" -R ~a\n" uri))
+	    (result-directory?
+	     (simple-format #t
+			    "gnunet-download -o \"~a.gnd\" -R ~a\n"
+			    result-filename uri))
+	    ((string-null? result-filename)
+	     (simple-format #t "gnunet-download ~a\n"
+			    uri))
+	    (else
+	     (simple-format #t "gnunet-download -o \"~a\" ~a\n"
+			    result-filename uri)))))
+  (when (equal? '(#:search #:stopped) status)
+    (add-task! (lambda (_)
+		 (close-filesharing-service! *fs-handle*)))))
