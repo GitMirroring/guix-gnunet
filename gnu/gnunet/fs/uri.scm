@@ -106,7 +106,7 @@
     (cond ((and (eq? %null-pointer %uri)
                 (eq? %null-pointer %error-message))
            (throw 'invalid-result "parse-uri" "%uri-parse"
-                  (list str %error-message-pointer)))
+                  (list str %error-message-ptr)))
           ((eq? %null-pointer %uri)
            (%free %error-message) ; we don’t use error-message
            (throw 'invalid-arg "parse-uri" str))
@@ -160,7 +160,8 @@
 (define (uri-file-size uri)
   "Return the size of the file pointed by URI. Raises an invalid-arg error if
 URI is not a chk uri."
-  (when (not (eq? #:chk (uri-type uri)))
+  (when (not (or (eq? #:chk (uri-type uri))
+                 (eq? #:loc (uri-type uri))))
     (throw 'invalid-arg "uri-file-size" uri))
   (%uri-chk-get-file-size (unwrap-uri uri)))
 
