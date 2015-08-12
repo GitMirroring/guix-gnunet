@@ -359,7 +359,7 @@ two keywords. If status is unknown, raises an error."
              ((#:completed)
               (destructuring-bind (%chk-uri %sks-uri) specs
                 (list (wrap-uri %chk-uri)
-                      (wrap-uri %sks-uri)
+                      (and=>% %sks-uri wrap-uri)
                       #f)))
              ((#:error)
               (list #f #f (pointer->string* (car specs))))

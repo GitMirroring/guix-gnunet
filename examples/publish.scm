@@ -164,7 +164,7 @@ subsystem has been initialized."
   (let ((err (current-error-port)))
     (cond
      ((or (not *args*) (null? *args*) (> (length *args*) 1))
-      (display "Usage: examples/gnunet-publish.scm [options] filename\n" err))
+      (display "Usage: examples/publish.scm [options] filename\n"  err))
      ((and *pseudonym* (not *id*))
       (display "Option `-t' is required when using option `-P'.\n" err)) 
      ((and (not *pseudonym*) *id*)
@@ -187,7 +187,6 @@ subsystem has been initialized."
 
 (define (main args)
   "The main function to publish content to GNUnet."
-  (setup-log "publish.scm" #:debug)
   (set! *config* (load-configuration "~/.gnunet/gnunet.conf"))
   (let* ((options (getopt-long args %options)))
     (set! *simulate?* (option-ref options 'simulate  #f))

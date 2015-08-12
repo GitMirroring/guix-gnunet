@@ -35,7 +35,8 @@
             string->pointer*
             pointer->string*
             make-c-struct*
-            or%))
+            or%
+            and=>%))
 
 (define (getf plist value)
   (let ((entry (member value plist)))
@@ -95,6 +96,13 @@ if STRING is empty (\"\")."
                    (if (eq? %null-pointer x*)
                        (or% y ...)
                        x*)))))
+
+;; a variant of and=> for foreign pointers.
+(define-syntax-rule (and=>% x f)
+  (let ((x* x))
+    (if (eq? %null-pointer x*)
+        #f
+        (f x*))))
 
 ;;; Utilities
 

@@ -47,7 +47,7 @@
   (set! *config* (load-configuration *config-file*))
   (set! *binary-name* (car args))
   (cond ((not (= (length args) 3))
-	 (simple-format #t "Usage: ~a <namespace> <identifier>\n" (car args)))
+	 (simple-format #t "Usage: ~a NAMESPACE IDENTIFIER\n" (car args)))
 	(else
 	 (set! *ns-name* (cadr args))
 	 (set! *identifier*  (caddr args))

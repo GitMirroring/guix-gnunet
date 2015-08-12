@@ -32,12 +32,14 @@
 (define *config* (load-configuration *config-file*))
 
 (define *fs-handle*     #f)
-(define *search-handle* #f)
 (define *search-uri*    #f)
+(define *search-handle* #f)
 
 
 (define (main args)
-  (call-with-scheduler *config* (first-task args)))
+  (if (= 1 (length args))
+      (simple-format #t "Usage: ~a KEY...\n" (car args))
+      (call-with-scheduler *config* (first-task args))))
 
 (define (first-task args)
   (lambda (_)
