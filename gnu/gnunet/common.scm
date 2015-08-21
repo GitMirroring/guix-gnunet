@@ -19,6 +19,7 @@
   #:use-module (system foreign)
   #:use-module (rnrs base)
   #:use-module (rnrs bytevectors)
+  #:use-module (ice-9 match)
   #:use-module (gnu gnunet binding-utils)
   #:export (gnunet-ok
             gnunet-system-error
@@ -66,6 +67,8 @@
 
 (define time-relative uint64)
 (define time-absolute uint64)
+
+(define %time-relative-forever #xffffffffffffffff) ; UINT64_MAX
 
 (define ecdsa-public-key (generate (/ 256 8 4) uint32))
 (define eddsa-public-key ecdsa-public-key)
@@ -147,17 +150,20 @@ writing, LOG-LEVEL is a keyword from (#:none #:error #:warning #:info #:debug
               (string->pointer* log-file)))
 
 (define* (time-rel #:key (days 0) (hours 0) (minutes 0)
-                         (seconds 0) (milli 0) (micro 0))
-  (let* ((hours*   (+ (* days     24)   hours))
-         (minutes* (+ (* hours*    60)  minutes))
-         (seconds* (+ (* minutes* 60)   seconds))
-         (milli*   (+ (* seconds* 1000) milli))
-         (micro*   (+ (* milli*   1000) micro)))
-    (when (negative? micro*)
-      (scm-error 'out-of-range "time-rel"
-                 "result (~a) is negative" (list micro*)
-                 (list hours minutes seconds milli micro)))
-    (inexact->exact micro*)))
+                   (seconds 0) (milli 0) (micro 0) #:rest rest)
+  (match rest
+    ((#:forever) %time-relative-forever)
+    (_
+     (let* ((hours*   (+ (* days     24)   hours))
+            (minutes* (+ (* hours*    60)  minutes))
+            (seconds* (+ (* minutes* 60)   seconds))
+            (milli*   (+ (* seconds* 1000) milli))
+            (micro*   (+ (* milli*   1000) micro)))
+       (when (negative? micro*)
+         (scm-error 'out-of-range "time-rel"
+                    "result (~a) is negative" (list micro*)
+                    (list hours minutes seconds milli micro)))
+       (inexact->exact micro*)))))
 
 (define (current-time)
   "Get the current time as an absolute time."

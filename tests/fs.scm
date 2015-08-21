@@ -27,13 +27,20 @@
 
 ;;; <file-information>
 
-(define readme (make-file-information %null-pointer ; no fs for this test
-				      "README"
-                                      %block-options
-				      #:keywords '("manual" "important")
-				      #:index? #t))
+(define readme  (file->file-information %null-pointer ; no fs for this test
+                                        "README"
+                                        %block-options
+                                        #:keywords '("manual" "important")
+                                        #:index? #t))
 
 (test-equal "README" (file-information-filename   readme))
-(test-equal #f       (file-information-directory? readme))
+(test-assert    (not (file-information-directory? readme)))
+
+(define fs-dir (directory->file-information %null-pointer ; no fs for this test
+                                            "gnu/gnunet/fs"
+                                            %block-options))
+
+(test-equal "gnu/gnunet/fs" (file-information-filename   fs-dir))
+(test-assert                (file-information-directory? fs-dir))
 
 (test-end)

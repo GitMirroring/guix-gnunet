@@ -74,9 +74,12 @@
              #:unknown)))
 
 (define metadata-type-alist
-  '((#:publication-date  .  24)
+  '((#:filename          .   2)
+    (#:publication-date  .  24)
     (#:unknown           .  45)
-    (#:original-filename . 180)))
+    (#:original-filename . 180)
+    ;; temporary until the right meta-type is added to libextractor
+    (#:narinfo           . 230)))
 
 (define (metadata-type->integer type)
   (or (assq-ref metadata-type-alist type)
