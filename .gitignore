@@ -12,3 +12,6 @@ Makefile.in
 /Makefile
 /config.log
 /gnu/gnunet/config.scm
+/*.log
+/tests/*.log
+/tests/*.trs
