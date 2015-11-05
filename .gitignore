@@ -11,3 +11,4 @@ Makefile.in
 *.go
 /Makefile
 /config.log
+/gnu/gnunet/config.scm

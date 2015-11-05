@@ -38,7 +38,15 @@ PKG_CHECK_MODULES([GNUNETUTIL], [gnunetutil])
 PKG_CHECK_MODULES([GNUNETFS], [gnunetfs])
 PKG_CHECK_MODULES([GNUNETIDENTITY], [gnunetidentity])
 
-AC_CONFIG_FILES([Makefile])
+GNUNETUTIL_LIBDIR="`$PKG_CONFIG --variable=libdir gnunetutil`"
+GNUNETFS_LIBDIR="`$PKG_CONFIG --variable=libdir gnunetfs`"
+GNUNETIDENTITY_LIBDIR="`$PKG_CONFIG --variable=libdir gnunetidentity`"
+
+AC_SUBST([GNUNETUTIL_LIBDIR])
+AC_SUBST([GNUNETFS_LIBDIR])
+AC_SUBST([GNUNETIDENTITY_LIBDIR])
+
+AC_CONFIG_FILES([Makefile gnu/gnunet/config.scm])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
 
 AC_OUTPUT

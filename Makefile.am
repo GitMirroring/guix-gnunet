@@ -29,7 +29,7 @@ MODULES =					\
   gnu/gnunet/fs/progress-info.scm		\
   gnu/gnunet/fs/uri.scm
 
-GOBJECTS = $(MODULES:%.scm=%.go)
+GOBJECTS = $(MODULES:%.scm=%.go) gnu/gnunet/config.go
 CLEANFILES = $(GOBJECTS)
 
 nobase_dist_guilemodule_DATA = $(MODULES)

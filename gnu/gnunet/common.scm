@@ -21,6 +21,7 @@
   #:use-module (rnrs bytevectors)
   #:use-module (ice-9 match)
   #:use-module (gnu gnunet binding-utils)
+  #:use-module (gnu gnunet config)
   #:export (gnunet-ok
             gnunet-system-error
             gnunet-yes
@@ -85,9 +86,9 @@
 (define gnunet-yes           1)
 (define gnunet-no            0)
 
-(define gnunet-util-ffi     (dynamic-link "libgnunetutil"))
-(define gnunet-fs-ffi       (dynamic-link "libgnunetfs"))
-(define gnunet-identity-ffi (dynamic-link "libgnunetidentity"))
+(define gnunet-util-ffi     (dynamic-link %libgnunet-util))
+(define gnunet-fs-ffi       (dynamic-link %libgnunet-fs))
+(define gnunet-identity-ffi (dynamic-link %libgnunet-identity))
 
 
 (define-syntax define-foreign-definer
