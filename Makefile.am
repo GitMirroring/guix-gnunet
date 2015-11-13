@@ -20,6 +20,7 @@ MODULES =					\
   system/foreign/unions-read-write.scm		\
   system/foreign/unions.scm			\
   gnu/gnunet/common.scm				\
+  gnu/gnunet/monad.scm                          \
   gnu/gnunet/scheduler.scm			\
   gnu/gnunet/binding-utils.scm			\
   gnu/gnunet/container/metadata.scm		\

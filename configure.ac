@@ -34,6 +34,11 @@ AC_SUBST([guilemoduledir])
 
 AC_CACHE_SAVE
 
+GUILE_MODULE_AVAILABLE([have_guix_monads], [(guix monads)])
+if test "x$have_guix_monads" != "xyes"; then
+  AC_MSG_ERROR([(guix monads) module could not be found])
+fi
+
 PKG_CHECK_MODULES([GNUNETUTIL], [gnunetutil])
 PKG_CHECK_MODULES([GNUNETFS], [gnunetfs])
 PKG_CHECK_MODULES([GNUNETIDENTITY], [gnunetidentity])
@@ -56,5 +61,7 @@ AC_CONFIG_FILES([examples/identity-bis], [chmod +x examples/identity-bis])
 AC_CONFIG_FILES([examples/publish], [chmod +x examples/publish])
 AC_CONFIG_FILES([examples/search], [chmod +x examples/search])
 AC_CONFIG_FILES([examples/search-ns], [chmod +x examples/search-ns])
+
+AC_CONFIG_FILES([examples/monad/identity], [chmod +x examples/monad/identity])
 
 AC_OUTPUT

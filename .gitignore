@@ -21,3 +21,4 @@ Makefile.in
 /examples/publish
 /examples/search
 /examples/search-ns
+/examples/monad/identity
