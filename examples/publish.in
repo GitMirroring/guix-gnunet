@@ -1,4 +1,4 @@
-#!/usr/bin/guile \
+#!@GUILE@ \
 -e (@\ (gnunet-publish)\ main) -L . -s
 !#
 ;;;; Copyright © 2015 Rémi Delrue <asgeir@free.fr>
@@ -195,3 +195,7 @@ subsystem has been initialized."
     (set! *update-id* (option-ref options 'update-id #f))
     (set! *args*      (option-ref options '()        #f)))
   (call-with-scheduler *config* first-task))
+
+;; Local Variables:
+;; mode: scheme
+;; End:

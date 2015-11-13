@@ -15,3 +15,9 @@ Makefile.in
 /*.log
 /tests/*.log
 /tests/*.trs
+/examples/download
+/examples/identity
+/examples/identity-bis
+/examples/publish
+/examples/search
+/examples/search-ns

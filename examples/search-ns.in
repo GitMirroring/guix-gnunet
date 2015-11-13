@@ -1,4 +1,4 @@
-#!/usr/bin/guile \
+#!@GUILE@ \
 -e (@\ (gnunet-search)\ main) -L . -s
 !#
 ;;;; Copyright © 2015 Rémi Delrue <asgeir@free.fr>
@@ -101,3 +101,7 @@
   (when (equal? '(#:search #:stopped) status)
     (add-task!
      (lambda (_) (close-filesharing-service! *fs-handle*)))))
+
+;; Local Variables:
+;; mode: scheme
+;; End:

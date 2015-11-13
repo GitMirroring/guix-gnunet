@@ -49,4 +49,12 @@ AC_SUBST([GNUNETIDENTITY_LIBDIR])
 AC_CONFIG_FILES([Makefile gnu/gnunet/config.scm])
 AC_CONFIG_FILES([pre-inst-env], [chmod +x pre-inst-env])
 
+dnl The examples.
+AC_CONFIG_FILES([examples/download], [chmod +x examples/download])
+AC_CONFIG_FILES([examples/identity], [chmod +x examples/identity])
+AC_CONFIG_FILES([examples/identity-bis], [chmod +x examples/identity-bis])
+AC_CONFIG_FILES([examples/publish], [chmod +x examples/publish])
+AC_CONFIG_FILES([examples/search], [chmod +x examples/search])
+AC_CONFIG_FILES([examples/search-ns], [chmod +x examples/search-ns])
+
 AC_OUTPUT

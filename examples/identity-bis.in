@@ -1,4 +1,4 @@
-#!/usr/bin/guile \
+#!@GUILE@ \
 -e (@\ (gnunet-identity)\ main) -L . -s
 !#
 ;;;; Copyright © 2015 Rémi Delrue <asgeir@free.fr>
@@ -26,24 +26,28 @@
   #:export     (main))
 
 (define *config* #f) ; configuration handle
-(define *handle* #f) ; identity handle
+(define *handle* #f) ; operation handle
 (define *kill-task* #f)
 
 (define (shutdown-task _)
-  (when *handle* (close-identity-service *handle*)))
+  (when *handle* (stop-ego-lookup! *handle*)))
 
-(define (print-ego ego name)
-  (cond ((and ego name)
-	 (let ((key (ego-public-key ego)))
-	   (simple-format #t "~a - ~a\n" name (ecdsa-public-key->string key))))
+(define (print-ego ego)
+  (cancel-task! *kill-task*)
+  (cond (ego (let ((key (ego-public-key ego)))
+	       (simple-format #t "~a - ~a\n" "testremi"
+			      (ecdsa-public-key->string key))))
 	((not ego)
-	 (cancel-task! *kill-task*)
-	 (add-task! shutdown-task))))
+	 (simple-format #t "Undefined error in the identity service\n"))))
 
 (define (first-task _)
-  (set! *handle* (open-identity-service *config* print-ego))
+  (set! *handle* (start-ego-lookup *config* "testremi" print-ego))
   (set! *kill-task* (add-task! shutdown-task #:delay (time-rel #:seconds 5))))
 
 (define (main args)
   (set! *config* (load-configuration "~/.gnunet/gnunet.conf"))
   (call-with-scheduler *config* first-task))
+
+;; Local Variables:
+;; mode: scheme
+;; End:
